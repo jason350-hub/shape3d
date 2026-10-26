@@ -1,0 +1,2848 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>shape3D — 立體穿牆空間拼圖 (Spatial Escape 3D)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Modern Typography Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        :root {
+            --brand-primary: #f97316;
+            --brand-cyan: #38bdf8;
+            --brand-emerald: #10b981;
+            --brand-fuchsia: #d946ef;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #060913;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #f1f5f9;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            touch-action: none;
+        }
+        .font-brand {
+            font-family: 'Outfit', sans-serif;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Glassmorphism Surface Styles */
+        .glass-panel {
+            background: rgba(12, 17, 30, 0.82);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+        }
+        .glass-panel-glow {
+            box-shadow: 0 20px 45px -8px rgba(0, 0, 0, 0.75), 0 0 24px -2px rgba(56, 189, 248, 0.12), 0 0 0 1px rgba(56, 189, 248, 0.25) inset;
+        }
+
+        /* Interactive Buttons */
+        .btn-rush {
+            background: linear-gradient(135deg, #ff782d 0%, #ea580c 50%, #c2410c 100%);
+            border: 1px solid #fed7aa;
+            box-shadow: 0 4px 0 #9a3412, 0 10px 20px -3px rgba(234, 88, 12, 0.45);
+            transition: all 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .btn-rush:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1.5px);
+            box-shadow: 0 5px 0 #9a3412, 0 14px 24px -4px rgba(234, 88, 12, 0.55);
+        }
+        .btn-rush:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #9a3412, 0 4px 10px rgba(234, 88, 12, 0.35);
+        }
+
+        .btn-reset {
+            background: linear-gradient(135deg, #38bdf8 0%, #0284c7 60%, #0369a1 100%);
+            border: 1px solid #bae6fd;
+            box-shadow: 0 4px 0 #075985, 0 8px 18px -3px rgba(2, 132, 199, 0.4);
+            transition: all 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .btn-reset:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1.5px);
+        }
+        .btn-reset:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #075985, 0 3px 8px rgba(2, 132, 199, 0.3);
+        }
+
+        .btn-tool {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            transition: all 0.16s ease;
+        }
+        .btn-tool:hover {
+            background: rgba(51, 65, 85, 0.85);
+            border-color: rgba(56, 189, 248, 0.45);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+        .btn-tool:active {
+            transform: translateY(1px);
+        }
+
+        /* Piece Cards in Dock */
+        .piece-card {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+        }
+        .piece-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            border-color: rgba(56, 189, 248, 0.45);
+        }
+        .piece-card.selected {
+            border-color: #38bdf8 !important;
+            background: linear-gradient(180deg, rgba(14, 116, 144, 0.4) 0%, rgba(15, 23, 42, 0.9) 100%) !important;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.5), 0 12px 24px -4px rgba(56, 189, 248, 0.35);
+            transform: translateY(-6px) scale(1.05);
+        }
+        .piece-card.placed {
+            opacity: 0.55;
+            border-style: dashed;
+        }
+
+        /* Pulse animations for urgent timer & alerts */
+        @keyframes urgent-pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            50% {
+                transform: scale(1.03);
+                box-shadow: 0 0 24px 6px rgba(239, 68, 68, 0.45);
+            }
+        }
+        .timer-urgent {
+            animation: urgent-pulse 0.85s infinite;
+            border-color: #ef4444 !important;
+        }
+
+        @keyframes badge-glow {
+            0%, 100% { opacity: 0.85; filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.6)); }
+            50% { opacity: 1; filter: drop-shadow(0 0 14px rgba(249, 115, 22, 0.9)); }
+        }
+        .glow-logo {
+            animation: badge-glow 3s ease-in-out infinite;
+        }
+
+        /* Custom sleek scrollbar */
+        ::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.7);
+        }
+    </style>
+</head>
+<body class="select-none text-slate-100">
+
+    <!-- WebGL Canvas for Three.js -->
+    <div id="canvas-container"></div>
+
+    <!-- ======================================================================
+         TOP HUD BAR: BRAND, LEVEL SELECTOR, VERSUS HUD, TIMER & ACTIONS
+         ====================================================================== -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-wrap items-start justify-between gap-2.5 pointer-events-none">
+        
+        <!-- Left: shape3D Brand, Level Switcher & Mode Chips -->
+        <div class="glass-panel rounded-2xl p-3 pointer-events-auto flex flex-col gap-2.5 max-w-full sm:max-w-md shadow-2xl">
+            <!-- Brand Line -->
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <!-- Brand Icon Badge -->
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-orange-500 via-amber-500 to-rose-500 flex items-center justify-center shadow-lg shadow-orange-500/30 text-white font-black text-sm font-brand glow-logo">
+                        S3D
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-base sm:text-lg font-black tracking-tight text-white font-brand">
+                                shape<span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-300 to-sky-400">3D</span>
+                            </h1>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30 tracking-wider">
+                                ESCAPE LAB
+                            </span>
+                        </div>
+                        <div class="text-[10px] text-slate-400 font-medium tracking-wide">立體穿牆空間拼圖 · 3D Spatial Logic</div>
+                    </div>
+                </div>
+
+                <!-- Sound & Help Action Buttons -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-sound-toggle" class="w-8 h-8 rounded-xl bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center border border-slate-700 transition" title="切換音效開關">
+                        <span id="sound-icon" class="text-sm">🔊</span>
+                    </button>
+                    <button id="btn-help" class="px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 transition flex items-center gap-1" title="查看玩法規則與技巧">
+                        <span>❓ 玩法</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Level Selector & Control Row -->
+            <div class="flex flex-col gap-2">
+                <div class="flex items-center gap-2">
+                    <label for="level-select" class="text-xs font-bold text-slate-400 shrink-0">題目卡：</label>
+                    <select id="level-select" class="flex-1 bg-slate-900/90 text-white text-xs font-bold rounded-xl px-3 py-1.5 border border-slate-700 focus:outline-none focus:border-sky-400 cursor-pointer shadow-inner"></select>
+                </div>
+
+                <!-- Mode & Helper Chips -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="btn-mode-toggle" class="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition flex items-center gap-1">
+                        <span>⏱ 60秒推進模式</span>
+                    </button>
+                    <button id="btn-versus-toggle" class="px-2.5 py-1 rounded-lg bg-fuchsia-600/25 hover:bg-fuchsia-600/40 border border-fuchsia-400/50 text-fuchsia-200 text-xs font-extrabold transition shadow" title="雙人同題目卡輪流PK對決錦標賽">
+                        <span>⚔️ 雙人對戰PK</span>
+                    </button>
+                    <button id="btn-hint" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-300 text-xs font-bold transition flex items-center gap-1" title="自動擺放一個正確積木">
+                        <span>💡 提示一步</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center: 2-Player Versus Scoreboard (Displayed during Versus matches) -->
+        <div id="versus-hud" class="hidden glass-panel rounded-2xl px-4 py-2 pointer-events-auto border border-fuchsia-500/40 flex items-center gap-3.5 shadow-2xl">
+            <!-- P1 Score Card -->
+            <div id="p1-hud-card" class="px-3.5 py-1.5 rounded-xl border transition-all flex items-center gap-2.5 bg-orange-500/25 border-orange-400">
+                <div class="w-2.5 h-8 rounded-full bg-orange-500"></div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-black text-orange-300">P1 烈焰橘</span>
+                        <span id="p1-turn-badge" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-orange-500 text-slate-950">進攻中</span>
+                    </div>
+                    <div id="p1-score-text" class="text-base sm:text-lg font-black font-mono-num text-white leading-tight">0 分</div>
+                </div>
+            </div>
+
+            <!-- Round & Status Center -->
+            <div class="flex flex-col items-center px-1">
+                <span id="versus-round-badge" class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">ROUND 1 / 3</span>
+                <span class="text-xs font-black text-slate-400 my-0.5">VS</span>
+                <button onclick="openVersusSetupModal()" class="text-[10px] text-slate-300 hover:text-white underline font-semibold">重開對賽</button>
+            </div>
+
+            <!-- P2 Score Card -->
+            <div id="p2-hud-card" class="px-3.5 py-1.5 rounded-xl border transition-all flex items-center gap-2.5 bg-slate-900/70 border-slate-700 opacity-65">
+                <div class="w-2.5 h-8 rounded-full bg-sky-400"></div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-black text-sky-300">P2 閃電藍</span>
+                        <span id="p2-turn-badge" class="hidden text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-400 text-slate-950">進攻中</span>
+                    </div>
+                    <div id="p2-score-text" class="text-base sm:text-lg font-black font-mono-num text-white leading-tight">0 分</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: 2D Card Reference, Timer Ring & Machine Physical Triggers -->
+        <div class="flex items-center gap-2.5 pointer-events-auto">
+            <!-- 2D Front Grid Color Reference Mini Card -->
+            <div class="glass-panel rounded-2xl p-2.5 hidden md:flex items-center gap-3" title="題目卡正面 3×3 顏色對照">
+                <div class="text-[11px] font-bold text-slate-300 leading-tight">
+                    <div id="hud-card-num" class="text-amber-400 font-black font-brand">CARD #67</div>
+                    <div class="text-[10px] text-slate-400">門框正視圖</div>
+                </div>
+                <div id="hud-target-grid" class="grid grid-cols-3 gap-1 p-1 bg-slate-950 rounded-lg border border-slate-700/80"></div>
+            </div>
+
+            <!-- Timer & Machine Hydraulic Rush / Reset -->
+            <div id="timer-panel" class="glass-panel rounded-2xl p-2.5 sm:p-3 flex items-center gap-3 border border-slate-700/80 shadow-2xl">
+                <!-- Circular Time Clock & Value -->
+                <div class="text-center min-w-[70px]">
+                    <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">推進倒數</div>
+                    <div id="timer-display" class="text-xl sm:text-2xl font-black font-mono-num text-emerald-400 leading-none mt-1">60.0s</div>
+                </div>
+
+                <!-- Machine Physical Buttons -->
+                <div class="flex flex-col gap-1.5">
+                    <button id="btn-rush-wall" class="btn-rush px-3.5 py-1.5 rounded-xl text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer" title="對應底座前方橘色 shape3D 液壓拉桿：立即推進穿牆驗證！">
+                        <span>⏩ 壓下拉桿穿牆</span>
+                    </button>
+                    <button id="btn-reset-wall" class="btn-reset px-3.5 py-1 rounded-xl text-[11px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer" title="對應底座左側藍色按鈕：重設推進牆">
+                        <span id="reset-wall-label">🔄 藍色按鈕重設牆面</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Floating Status Alert Banner -->
+    <div id="status-banner" class="fixed top-24 sm:top-28 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+        <div class="glass-panel px-4 py-2 rounded-full border border-sky-400/40 flex items-center gap-2.5 shadow-2xl">
+            <span id="status-icon" class="text-base">✨</span>
+            <span id="status-text" class="text-xs sm:text-sm font-bold text-white whitespace-nowrap">準備開始！</span>
+        </div>
+    </div>
+
+    <!-- ======================================================================
+         BOTTOM HUD: CAMERA PRESETS, 3D ROTATION TOOLBAR & PIECE SELECTION DOCK
+         ====================================================================== -->
+    <footer class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2 pointer-events-none">
+        
+        <!-- Controls Row: Camera Angles Presets + 3D Rotation Controls -->
+        <div class="flex flex-wrap items-center justify-center gap-2 max-w-full">
+            <!-- Camera View Presets -->
+            <div class="glass-panel rounded-2xl px-2.5 py-1.5 pointer-events-auto flex items-center gap-1 border border-slate-700/80 shadow-lg">
+                <span class="text-[10px] font-bold text-slate-400 px-1 hidden md:inline">視角：</span>
+                <button onclick="setCameraView('iso')" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-sky-300" title="切換為立體透視視角">
+                    📐 3D透視
+                </button>
+                <button onclick="setCameraView('front')" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-300" title="切換為門框正視視角（比對題目卡顏色最佳角度）">
+                    👁️ 正視門框
+                </button>
+                <button onclick="setCameraView('top')" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-amber-300" title="切換為俯視頂層角度">
+                    ⬇️ 俯視頂層
+                </button>
+                <button onclick="resetCameraView()" class="btn-tool px-2 py-1 rounded-lg text-xs font-bold text-slate-300" title="重置視角">
+                    🔄 重置
+                </button>
+            </div>
+
+            <!-- Rotation, Elevation & Undo Toolbar -->
+            <div class="glass-panel rounded-2xl px-2.5 py-1.5 pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 border border-slate-700/80 shadow-lg">
+                <button onclick="rotateSelectedPiece('y')" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-sky-300" title="水平轉向 90 度 (快速鍵 R)">
+                    ↻ 水平旋轉 (R)
+                </button>
+                <button onclick="rotateSelectedPiece('x')" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-indigo-300" title="前後俯仰 90 度 (快速鍵 Q)">
+                    ⇅ 前後翻轉 (Q)
+                </button>
+                <button onclick="rotateSelectedPiece('z')" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-purple-300" title="左右側翻 90 度 (快速鍵 E)">
+                    ⇄ 左右側翻 (E)
+                </button>
+                <button onclick="snapPieceOrientation()" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 active:scale-95 text-xs font-bold text-amber-300 border border-amber-500/40 transition" title="自動旋轉為本題所需的正確 3D 方位 (快速鍵 A)">
+                    🧭 自動對齊 (A)
+                </button>
+                <div class="h-4 w-px bg-slate-700 mx-0.5 hidden sm:block"></div>
+                <button onclick="adjustHeightOffset(1)" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-slate-200" title="切換擺放層高">
+                    ⬆️ 高度 (<span id="height-indicator">自動落底</span>)
+                </button>
+                <button onclick="undoLastPlacement()" class="btn-tool px-2.5 py-1 rounded-lg text-xs font-bold text-cyan-300" title="取回剛擺放的積木 (快速鍵 Ctrl+Z)">
+                    ↩️ 復原 (Z)
+                </button>
+                <button onclick="clearAllPlacedPieces()" class="px-2.5 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 active:scale-95 text-xs font-bold text-rose-300 border border-rose-700/50 transition">
+                    🗑️ 清空底座
+                </button>
+            </div>
+        </div>
+
+        <!-- Piece Dock -->
+        <div class="glass-panel rounded-2xl p-2.5 sm:p-3 pointer-events-auto w-full max-w-3xl shadow-2xl">
+            <div class="flex items-center justify-between mb-1.5 px-1">
+                <span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                    <span>📦 本關指定積木</span>
+                    <span class="text-[11px] text-slate-400 font-normal">（點選積木，點擊中央 3×3 底座擺放；點擊已放積木可取回）</span>
+                </span>
+                <span id="placed-counter" class="text-xs font-black text-sky-400 font-mono-num">已放 0 / 5</span>
+            </div>
+            <div id="piece-dock" class="grid grid-cols-5 gap-2 sm:gap-3"></div>
+        </div>
+    </footer>
+
+    <!-- ======================================================================
+         MODAL OVERLAY (Rules / Results / Versus Summary / Setup)
+         ====================================================================== -->
+    <div id="modal-overlay" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+        <div class="glass-panel rounded-3xl max-w-lg w-full p-6 border border-slate-600/80 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h2 id="modal-title" class="text-xl font-black text-white font-brand">遊戲提示</h2>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white font-bold flex items-center justify-center transition">✕</button>
+            </div>
+            <div id="modal-body" class="text-sm text-slate-200 leading-relaxed max-h-[70vh] overflow-y-auto pr-1"></div>
+            <div id="modal-actions" class="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-800"></div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * shape3D — COMPLETE ADVANCED 3D PUZZLE ENGINE
+ * ============================================================================
+ */
+
+// Sound state & local storage preferences
+let isMuted = localStorage.getItem('shape3d_muted') === 'true';
+
+// 7 Verified, 100% Solvable 3D Levels
+const LEVELS = [
+    {
+        id: 'card-67',
+        cardNumber: 67,
+        title: 'Card #67 — 經典大師挑戰 (盒裝封面)',
+        difficulty: '★★★☆☆ 標準',
+        pieces: [
+            {
+                id: 'p_orange',
+                name: '橘色 L 柱 (4格)',
+                color: '#f97316',
+                solvedBlocks: [[0,0,2], [0,0,1], [0,1,1], [0,2,1]]
+            },
+            {
+                id: 'p_purple',
+                name: '紫色 V 角 (3格)',
+                color: '#8b5cf6',
+                solvedBlocks: [[1,0,2], [1,1,2], [1,0,1]]
+            },
+            {
+                id: 'p_yellow',
+                name: '黃色 J 柱 (5格)',
+                color: '#facc15',
+                solvedBlocks: [[2,0,2], [2,1,2], [2,2,2], [1,2,2], [2,0,1]]
+            },
+            {
+                id: 'p_green',
+                name: '綠色閃電 Z (4格)',
+                color: '#10b981',
+                solvedBlocks: [[0,0,0], [1,0,0], [1,1,0], [2,1,0]]
+            },
+            {
+                id: 'p_blue',
+                name: '淺藍拱門 T (4格)',
+                color: '#38bdf8',
+                solvedBlocks: [[0,1,0], [1,1,1], [1,2,1], [2,2,1]]
+            }
+        ]
+    },
+    {
+        id: 'card-08',
+        cardNumber: 8,
+        title: 'Card #08 — 新手暖身立體門',
+        difficulty: '★★☆☆☆ 入門',
+        pieces: [
+            {
+                id: 'p_pink',
+                name: '粉紅拐角 (4格)',
+                color: '#ec4899',
+                solvedBlocks: [[0,1,2], [0,2,2], [1,2,2], [0,1,1]]
+            },
+            {
+                id: 'p_blue',
+                name: '淺藍底座條 (4格)',
+                color: '#38bdf8',
+                solvedBlocks: [[0,0,2], [0,0,1], [0,0,0], [1,0,0]]
+            },
+            {
+                id: 'p_yellow',
+                name: '黃色中軸塊 (4格)',
+                color: '#facc15',
+                solvedBlocks: [[1,0,2], [1,1,2], [1,0,1], [1,1,1]]
+            },
+            {
+                id: 'p_green',
+                name: '綠色高牆 L (4格)',
+                color: '#10b981',
+                solvedBlocks: [[2,0,2], [2,1,2], [2,2,2], [2,0,1]]
+            }
+        ]
+    },
+    {
+        id: 'card-12',
+        cardNumber: 12,
+        title: 'Card #12 — 空間基石探索陣',
+        difficulty: '★★☆☆☆ 探索',
+        pieces: [
+            {
+                id: 'p_cyan',
+                name: '青藍立面 T (4格)',
+                color: '#06b6d4',
+                solvedBlocks: [[0,0,2], [1,0,2], [2,0,2], [1,1,2]]
+            },
+            {
+                id: 'p_amber',
+                name: '琥珀倒 L (4格)',
+                color: '#f59e0b',
+                solvedBlocks: [[0,1,2], [0,2,2], [1,2,2], [2,2,2]]
+            },
+            {
+                id: 'p_rose',
+                name: '玫紅折彎 (4格)',
+                color: '#f43f5e',
+                solvedBlocks: [[2,1,2], [2,1,1], [2,0,1], [1,0,1]]
+            },
+            {
+                id: 'p_emerald',
+                name: '翠綠基石 L (4格)',
+                color: '#10b981',
+                solvedBlocks: [[0,0,1], [0,1,1], [0,2,1], [1,2,1]]
+            }
+        ]
+    },
+    {
+        id: 'card-33',
+        cardNumber: 33,
+        title: 'Card #33 — 對稱立體懸臂',
+        difficulty: '★★★☆☆ 進階',
+        pieces: [
+            {
+                id: 'p_pink',
+                name: '粉紅 L 立柱 (4格)',
+                color: '#ec4899',
+                solvedBlocks: [[0,0,2], [0,1,2], [0,2,2], [0,0,1]]
+            },
+            {
+                id: 'p_yellow',
+                name: '黃色高塔塊 (5格)',
+                color: '#facc15',
+                solvedBlocks: [[2,0,2], [2,1,2], [2,2,2], [2,0,1], [2,1,1]]
+            },
+            {
+                id: 'p_orange',
+                name: '橘色底盤 U (4格)',
+                color: '#f97316',
+                solvedBlocks: [[1,0,2], [1,0,1], [1,0,0], [2,0,0]]
+            },
+            {
+                id: 'p_green',
+                name: '綠色懸挑架 (4格)',
+                color: '#10b981',
+                solvedBlocks: [[1,1,1], [1,2,1], [0,1,1], [1,1,0]]
+            }
+        ]
+    },
+    {
+        id: 'card-55',
+        cardNumber: 55,
+        title: 'Card #55 — 幾何階梯迷宮',
+        difficulty: '★★★★☆ 專家',
+        pieces: [
+            {
+                id: 'p_purple',
+                name: '紫色底盤 T (4格)',
+                color: '#8b5cf6',
+                solvedBlocks: [[0,0,2], [1,0,2], [2,0,2], [1,0,1]]
+            },
+            {
+                id: 'p_blue',
+                name: '湛藍立體階 (4格)',
+                color: '#0284c7',
+                solvedBlocks: [[0,1,2], [1,1,2], [0,1,1], [0,2,1]]
+            },
+            {
+                id: 'p_orange',
+                name: '烈焰橫樑 (4格)',
+                color: '#ea580c',
+                solvedBlocks: [[2,1,2], [2,2,2], [1,2,2], [2,1,1]]
+            },
+            {
+                id: 'p_emerald',
+                name: '翠綠立柱 (4格)',
+                color: '#059669',
+                solvedBlocks: [[0,0,0], [0,1,0], [1,1,0], [1,2,0]]
+            },
+            {
+                id: 'p_yellow',
+                name: '檸檬拐角 (4格)',
+                color: '#eab308',
+                solvedBlocks: [[2,0,0], [2,1,0], [2,2,0], [2,2,1]]
+            }
+        ]
+    },
+    {
+        id: 'card-88',
+        cardNumber: 88,
+        title: 'Card #88 — 五彩螺旋交錯陣',
+        difficulty: '★★★★☆ 困難',
+        pieces: [
+            {
+                id: 'p_green',
+                name: '綠色 L 底座 (4格)',
+                color: '#10b981',
+                solvedBlocks: [[0,0,2], [0,1,2], [0,0,1], [0,0,0]]
+            },
+            {
+                id: 'p_blue',
+                name: '淺藍折角 (4格)',
+                color: '#38bdf8',
+                solvedBlocks: [[1,0,2], [2,0,2], [2,0,1], [1,0,1]]
+            },
+            {
+                id: 'p_yellow',
+                name: '黃色核心 T (4格)',
+                color: '#facc15',
+                solvedBlocks: [[1,1,2], [1,1,1], [0,1,1], [1,1,0]]
+            },
+            {
+                id: 'p_orange',
+                name: '橘色右翼柱 (4格)',
+                color: '#f97316',
+                solvedBlocks: [[2,1,2], [2,2,2], [2,1,1], [2,2,1]]
+            },
+            {
+                id: 'p_purple',
+                name: '紫色頂冠拱 (4格)',
+                color: '#8b5cf6',
+                solvedBlocks: [[0,2,2], [1,2,2], [0,2,1], [1,2,1]]
+            }
+        ]
+    },
+    {
+        id: 'card-99',
+        cardNumber: 99,
+        title: 'Card #99 — 終極空間大師試煉',
+        difficulty: '★★★★★ 大師',
+        pieces: [
+            {
+                id: 'p_purple',
+                name: '紫色地基 L (4格)',
+                color: '#8b5cf6',
+                solvedBlocks: [[0,0,2], [1,0,2], [0,0,1], [0,0,0]]
+            },
+            {
+                id: 'p_orange',
+                name: '橘色階梯 Z (4格)',
+                color: '#f97316',
+                solvedBlocks: [[2,0,2], [2,1,2], [2,0,1], [1,0,1]]
+            },
+            {
+                id: 'p_blue',
+                name: '淺藍左懸臂 (4格)',
+                color: '#38bdf8',
+                solvedBlocks: [[0,1,2], [0,2,2], [0,1,1], [0,2,1]]
+            },
+            {
+                id: 'p_pink',
+                name: '粉紅中柱 T (4格)',
+                color: '#ec4899',
+                solvedBlocks: [[1,1,2], [1,2,2], [1,1,1], [1,2,1]]
+            },
+            {
+                id: 'p_yellow',
+                name: '黃色右頂角 (4格)',
+                color: '#facc15',
+                solvedBlocks: [[2,2,2], [2,1,1], [2,2,1], [2,2,0]]
+            }
+        ]
+    }
+];
+
+// Dynamically compute the exact 3x3 front elevation view colors for each level
+function computeFrontGrid(pieces) {
+    const grid = [];
+    for (let r = 0; r < 3; r++) {
+        const gy = 2 - r; // row 0 = top y=2, row 2 = bottom y=0
+        const row = [];
+        for (let gx = 0; gx < 3; gx++) {
+            let maxZ = -1;
+            let frontColor = '#1e293b';
+            pieces.forEach(p => {
+                p.solvedBlocks.forEach(([bx, by, bz]) => {
+                    if (bx === gx && by === gy && bz > maxZ) {
+                        maxZ = bz;
+                        frontColor = p.color;
+                    }
+                });
+            });
+            row.push(frontColor);
+        }
+        grid.push(row);
+    }
+    return grid;
+}
+
+// Compute front elevation colors for all levels
+LEVELS.forEach(lvl => {
+    lvl.frontGridColors = computeFrontGrid(lvl.pieces);
+});
+
+// ============================================================================
+// GAME GLOBALS & STATE
+// ============================================================================
+let currentLevelIdx = 0;
+let gameMode = 'timed'; // 'timed' or 'practice'
+let gameState = 'playing'; // 'playing', 'rushing', 'won', 'crashed'
+const maxTime = 60.0;
+let timeLeft = maxTime;
+let wallProgress = 0;
+
+let levelPieces = [];
+let selectedPieceId = null;
+let cursorGrid = { x: 1, z: 1 };
+let heightOffset = 0; // 0 = auto-drop, 1..3 = forced layer
+let placementHistory = []; // Stack of pieceIds for Undo
+
+// Versus State
+let versusState = {
+    active: false,
+    currentRound: 1,
+    totalRounds: 3,
+    roundLevels: [1, 0, 5],
+    activePlayer: 1,
+    hintsUsedThisTurn: 0,
+    alignsUsedThisTurn: 0,
+    crashRetriesThisTurn: 0,
+    p1TotalScore: 0,
+    p2TotalScore: 0,
+    history: []
+};
+
+// ============================================================================
+// PROCEDURAL WEB AUDIO SYNTHESIZER
+// ============================================================================
+let audioCtx = null;
+let lastTickSecond = -1;
+
+function initAudioContext() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function playSound(type) {
+    if (isMuted) return;
+    try {
+        initAudioContext();
+        const now = audioCtx.currentTime;
+
+        if (type === 'snap') {
+            // Satisfying tactile thud + chime
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc1.type = 'triangle';
+            osc1.frequency.setValueAtTime(140, now);
+            osc1.frequency.exponentialRampToValueAtTime(45, now + 0.08);
+
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(560, now);
+            osc2.frequency.exponentialRampToValueAtTime(840, now + 0.09);
+
+            gain.gain.setValueAtTime(0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+            osc1.connect(gain);
+            osc2.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + 0.12);
+            osc2.stop(now + 0.12);
+        } else if (type === 'rotate') {
+            // Mechanical servo click
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(420, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.05);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.06);
+        } else if (type === 'pickup') {
+            // Clean upward spring pop
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(580, now);
+            osc.frequency.exponentialRampToValueAtTime(260, now + 0.07);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.08);
+        } else if (type === 'tick') {
+            // Subtle countdown warning tick
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, now);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.04);
+        } else if (type === 'rush') {
+            // Rising sci-fi turbine servo whoosh
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(640, now + 0.35);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.linearRampToValueAtTime(0.18, now + 0.2);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.4);
+        } else if (type === 'win') {
+            // Glorious triumphant chord arpeggio
+            const chordNotes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+            chordNotes.forEach((freq, idx) => {
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.type = 'triangle';
+                o.frequency.setValueAtTime(freq, now + idx * 0.075);
+                g.gain.setValueAtTime(0.18, now + idx * 0.075);
+                g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.42);
+                o.connect(g);
+                g.connect(audioCtx.destination);
+                o.start(now + idx * 0.075);
+                o.stop(now + idx * 0.075 + 0.43);
+            });
+        } else if (type === 'crash') {
+            // Heavy impact crunch + bass shockwave
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.linearRampToValueAtTime(40, now + 0.4);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.42);
+        }
+    } catch (e) {
+        // Suppress audio issues on restricted autoplay
+    }
+}
+
+// ============================================================================
+// THREE.JS SCENE SETUP, LIGHTING & GEOMETRY
+// ============================================================================
+let scene, camera, renderer;
+let baseGroup, wallGroup, cardMeshGroup, placedBlocksGroup, ghostBlocksGroup, flyingBlocksGroup;
+let confettiGroup, particlesDustGroup, rippleRingsGroup;
+let orangeLeverMesh, blueButtonMesh, laserCurtainMesh;
+let leftRailLightMesh, rightRailLightMesh;
+let gridHitTiles = [];
+let placedInteractiveMeshes = [];
+
+// Camera spherical orbit & smooth interpolation targets
+let camTheta = 0.52;
+let camPhi = 0.98;
+let camRadius = 11.2;
+const camTarget = new THREE.Vector3(0, 1.15, 0.2);
+
+let targetCamTheta = camTheta;
+let targetCamPhi = camPhi;
+let targetCamRadius = camRadius;
+
+// Camera screen shake on collision
+let cameraShakeTime = 0;
+let cameraShakeIntensity = 0;
+
+const BLOCK_SIZE = 0.86;
+const GRID_SPACING = 0.90;
+
+function gridToWorld(gx, gy, gz) {
+    const wx = (gx - 1) * GRID_SPACING;
+    const wy = 0.48 + gy * GRID_SPACING;
+    const wz = (gz - 1) * GRID_SPACING + 0.6;
+    return new THREE.Vector3(wx, wy, wz);
+}
+
+function disposeHierarchy(group) {
+    while (group.children.length > 0) {
+        const child = group.children[0];
+        group.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+            if (Array.isArray(child.material)) {
+                child.material.forEach(m => m.dispose());
+            } else {
+                child.material.dispose();
+            }
+        }
+    }
+}
+
+function initThreeScene() {
+    const container = document.getElementById('canvas-container');
+    scene = new THREE.Scene();
+
+    camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 120);
+    updateCameraTransform();
+
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    container.appendChild(renderer.domElement);
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x090d16, 0.65);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.92);
+    dirLight.position.set(7, 14, 9);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 30;
+    dirLight.shadow.bias = -0.0008;
+    scene.add(dirLight);
+
+    // Cyan Neon Rim Light
+    const cyanRim = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    cyanRim.position.set(-8, 6, -7);
+    scene.add(cyanRim);
+
+    // Warm Magenta / Amber Accent Light
+    const amberAccent = new THREE.DirectionalLight(0xf59e0b, 0.35);
+    amberAccent.position.set(8, 4, -5);
+    scene.add(amberAccent);
+
+    // Groups
+    baseGroup = new THREE.Group();
+    wallGroup = new THREE.Group();
+    cardMeshGroup = new THREE.Group();
+    placedBlocksGroup = new THREE.Group();
+    ghostBlocksGroup = new THREE.Group();
+    flyingBlocksGroup = new THREE.Group();
+    confettiGroup = new THREE.Group();
+    particlesDustGroup = new THREE.Group();
+    rippleRingsGroup = new THREE.Group();
+
+    scene.add(baseGroup);
+    scene.add(wallGroup);
+    scene.add(placedBlocksGroup);
+    scene.add(ghostBlocksGroup);
+    scene.add(flyingBlocksGroup);
+    scene.add(confettiGroup);
+    scene.add(particlesDustGroup);
+    scene.add(rippleRingsGroup);
+
+    buildEnvironmentArena();
+    buildMachineBase();
+    buildMovingGateWall();
+    buildDustParticles();
+    setupPointerAndKeyboardControls();
+
+    window.addEventListener('resize', onWindowResize);
+}
+
+function updateCameraTransform() {
+    if (!camera) return;
+    camPhi = Math.max(0.2, Math.min(1.48, camPhi));
+    camRadius = Math.max(6.5, Math.min(18.0, camRadius));
+
+    // Base position
+    const px = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+    const py = camTarget.y + camRadius * Math.cos(camPhi);
+    const pz = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+
+    // Add screen shake offset if active
+    let sx = 0, sy = 0, sz = 0;
+    if (cameraShakeTime > 0) {
+        sx = (Math.random() - 0.5) * cameraShakeIntensity;
+        sy = (Math.random() - 0.5) * cameraShakeIntensity;
+        sz = (Math.random() - 0.5) * cameraShakeIntensity;
+    }
+
+    camera.position.set(px + sx, py + sy, pz + sz);
+    camera.lookAt(camTarget.x + sx * 0.5, camTarget.y + sy * 0.5, camTarget.z + sz * 0.5);
+}
+
+function setCameraView(preset) {
+    if (preset === 'iso') {
+        targetCamTheta = 0.52;
+        targetCamPhi = 0.98;
+        targetCamRadius = 11.2;
+    } else if (preset === 'front') {
+        // Look straight into the 3x3 gate from gz=2 forward!
+        targetCamTheta = 0.0;
+        targetCamPhi = 1.54;
+        targetCamRadius = 9.8;
+    } else if (preset === 'top') {
+        targetCamTheta = 0.0;
+        targetCamPhi = 0.12;
+        targetCamRadius = 10.5;
+    }
+    playSound('rotate');
+}
+
+function resetCameraView() {
+    setCameraView('iso');
+}
+
+function onWindowResize() {
+    if (!camera || !renderer) return;
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+/**
+ * Builds the ambient floating cyber dust particles
+ */
+function buildDustParticles() {
+    const pGeo = new THREE.BufferGeometry();
+    const count = 75;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+        positions[i * 3 + 0] = (Math.random() - 0.5) * 24;
+        positions[i * 3 + 1] = Math.random() * 12 - 1;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 24;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const pMat = new THREE.PointsMaterial({
+        color: 0x38bdf8,
+        size: 0.07,
+        transparent: true,
+        opacity: 0.45,
+        blending: THREE.AdditiveBlending
+    });
+    const points = new THREE.Points(pGeo, pMat);
+    particlesDustGroup.add(points);
+}
+
+/**
+ * Builds the circular sci-fi arena pedestal beneath the machine
+ */
+function buildEnvironmentArena() {
+    // Holographic dark circular platform
+    const platformGeo = new THREE.CylinderGeometry(6.5, 6.8, 0.4, 48);
+    const platformMat = new THREE.MeshStandardMaterial({
+        color: 0x0a0f1d,
+        roughness: 0.6,
+        metalness: 0.4
+    });
+    const platform = new THREE.Mesh(platformGeo, platformMat);
+    platform.position.set(0, -0.6, -0.6);
+    platform.receiveShadow = true;
+    baseGroup.add(platform);
+
+    // Glowing Neon Ring around the pedestal
+    const ringGeo = new THREE.TorusGeometry(6.52, 0.04, 16, 64);
+    const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.45
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(0, -0.4, -0.6);
+    baseGroup.add(ring);
+
+    // Inner subtle concentric guide circle
+    const innerRingGeo = new THREE.TorusGeometry(4.2, 0.02, 16, 64);
+    const innerRingMat = new THREE.MeshBasicMaterial({
+        color: 0x818cf8,
+        transparent: true,
+        opacity: 0.25
+    });
+    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+    innerRing.rotation.x = Math.PI / 2;
+    innerRing.position.set(0, -0.39, -0.6);
+    baseGroup.add(innerRing);
+}
+
+/**
+ * Builds the sleek shape3D machine chassis, guide tracks, and 3x3 platform
+ */
+function buildMachineBase() {
+    // Matte dark chassis body
+    const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x111622,
+        roughness: 0.35,
+        metalness: 0.28
+    });
+    const bodyGeo = new THREE.BoxGeometry(4.9, 0.55, 8.4);
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    bodyMesh.position.set(0, -0.22, -0.6);
+    bodyMesh.receiveShadow = true;
+    baseGroup.add(bodyMesh);
+
+    // Chamfered bezel rim
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x1e2738, roughness: 0.3, metalness: 0.5 });
+    const rimMesh = new THREE.Mesh(new THREE.BoxGeometry(5.05, 0.12, 8.55), rimMat);
+    rimMesh.position.set(0, -0.4, -0.6);
+    baseGroup.add(rimMesh);
+
+    // Left & Right Metallic Slider Tracks
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.2, metalness: 0.8 });
+    const leftTrack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 7.0), trackMat);
+    leftTrack.position.set(-2.0, 0.06, -0.6);
+    baseGroup.add(leftTrack);
+
+    const rightTrack = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 7.0), trackMat);
+    rightTrack.position.set(2.0, 0.06, -0.6);
+    baseGroup.add(rightTrack);
+
+    // Dynamic LED Running Light Strips along tracks
+    const ledLightMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.85 });
+    leftRailLightMesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 6.9), ledLightMat);
+    leftRailLightMesh.position.set(-1.86, 0.08, -0.6);
+    baseGroup.add(leftRailLightMesh);
+
+    rightRailLightMesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 6.9), ledLightMat.clone());
+    rightRailLightMesh.position.set(1.86, 0.08, -0.6);
+    baseGroup.add(rightRailLightMesh);
+
+    // Raised 3x3 Building Platform
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x182030, roughness: 0.35, metalness: 0.3 });
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(3.08, 0.14, 3.08), padMat);
+    pad.position.set(0, 0.04, 0.6);
+    pad.receiveShadow = true;
+    baseGroup.add(pad);
+
+    // Beveled frame border for pad
+    const padBorderMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.4 });
+    const padBorder = new THREE.Mesh(new THREE.BoxGeometry(3.14, 0.04, 3.14), padBorderMat);
+    padBorder.position.set(0, 0.02, 0.6);
+    baseGroup.add(padBorder);
+
+    // 3x3 Interactive Grid Tiles
+    gridHitTiles = [];
+    for (let gx = 0; gx < 3; gx++) {
+        for (let gz = 0; gz < 3; gz++) {
+            const tileGeo = new THREE.BoxGeometry(GRID_SPACING * 0.92, 0.06, GRID_SPACING * 0.92);
+            const isAlt = (gx + gz) % 2 === 0;
+            const tileMat = new THREE.MeshStandardMaterial({
+                color: isAlt ? 0x222e44 : 0x1a2436,
+                roughness: 0.45,
+                metalness: 0.2
+            });
+            const tileMesh = new THREE.Mesh(tileGeo, tileMat);
+            const wPos = gridToWorld(gx, 0, gz);
+            tileMesh.position.set(wPos.x, 0.08, wPos.z);
+            tileMesh.receiveShadow = true;
+            tileMesh.userData = { isGridTile: true, gx, gz, originalColor: tileMat.color.getHex() };
+            baseGroup.add(tileMesh);
+            gridHitTiles.push(tileMesh);
+        }
+    }
+
+    // 3x3x3 Target Volume Hologram Wireframe
+    const guideGeo = new THREE.BoxGeometry(GRID_SPACING * 3.02, GRID_SPACING * 3.02, GRID_SPACING * 3.02);
+    const guideEdges = new THREE.EdgesGeometry(guideGeo);
+    const guideLine = new THREE.LineSegments(
+        guideEdges,
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22 })
+    );
+    guideLine.position.set(0, 0.48 + GRID_SPACING, 0.6);
+    baseGroup.add(guideLine);
+
+    // Front-Left Blue Reset Button (Interactive 3D)
+    const btnRimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.6 });
+    const btnRim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.14, 32), btnRimMat);
+    btnRim.position.set(-1.65, 0.08, 2.75);
+    baseGroup.add(btnRim);
+
+    const blueBtnMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.25,
+        metalness: 0.3,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.2
+    });
+    blueButtonMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 32), blueBtnMat);
+    blueButtonMesh.position.set(-1.65, 0.16, 2.75);
+    blueButtonMesh.castShadow = true;
+    blueButtonMesh.userData = { isBlueResetButton: true };
+    baseGroup.add(blueButtonMesh);
+
+    // Front-Center shape3D Hydraulic Rush Lever
+    const leverBaseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.6 });
+    const leverBase = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.16, 0.8), leverBaseMat);
+    leverBase.position.set(0, 0.06, 3.25);
+    baseGroup.add(leverBase);
+
+    const orangeMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        roughness: 0.28,
+        metalness: 0.15,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.25
+    });
+    orangeLeverMesh = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.28, 0.62), orangeMat);
+    orangeLeverMesh.position.set(0, 0.16, 3.25);
+    orangeLeverMesh.castShadow = true;
+    orangeLeverMesh.userData = { isOrangeLever: true };
+    baseGroup.add(orangeLeverMesh);
+}
+
+/**
+ * Builds the Moving Gate Wall with high-tech portal arch and laser scanner
+ */
+function buildMovingGateWall() {
+    const wallMat = new THREE.MeshStandardMaterial({
+        color: 0x151c28,
+        roughness: 0.32,
+        metalness: 0.35
+    });
+
+    const gateWidth = GRID_SPACING * 3 + 0.12;
+    const gateHeight = GRID_SPACING * 3 + 0.12;
+
+    // Left pillar
+    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.55, gateHeight + 0.75, 0.32), wallMat);
+    leftPillar.position.set(-(gateWidth / 2 + 0.275), (gateHeight + 0.75) / 2, 0);
+    leftPillar.castShadow = true;
+    wallGroup.add(leftPillar);
+
+    // Right pillar
+    const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.55, gateHeight + 0.75, 0.32), wallMat);
+    rightPillar.position.set(gateWidth / 2 + 0.275, (gateHeight + 0.75) / 2, 0);
+    rightPillar.castShadow = true;
+    wallGroup.add(rightPillar);
+
+    // Top crossbeam
+    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(gateWidth + 1.1, 0.8, 0.32), wallMat);
+    topBeam.position.set(0, gateHeight + 0.4, 0);
+    topBeam.castShadow = true;
+    wallGroup.add(topBeam);
+
+    // Glowing Yellow/Orange Frame Trim
+    const trimMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.25,
+        metalness: 0.3,
+        emissive: 0xca8a04,
+        emissiveIntensity: 0.35
+    });
+    const topTrim = new THREE.Mesh(new THREE.BoxGeometry(gateWidth + 0.16, 0.1, 0.36), trimMat);
+    topTrim.position.set(0, gateHeight + 0.05, 0);
+    wallGroup.add(topTrim);
+
+    // Pusher teeth along the top arch
+    const teethMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35 });
+    const teethBar = new THREE.Mesh(new THREE.BoxGeometry(gateWidth - 0.1, 0.14, 0.22), teethMat);
+    teethBar.position.set(0, gateHeight - 0.07, -0.05);
+    wallGroup.add(teethBar);
+
+    // Dynamic Holographic Laser Curtain inside gate
+    const laserGeo = new THREE.PlaneGeometry(gateWidth, gateHeight);
+    const laserMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide
+    });
+    laserCurtainMesh = new THREE.Mesh(laserGeo, laserMat);
+    laserCurtainMesh.position.set(0, gateHeight / 2, 0);
+    wallGroup.add(laserCurtainMesh);
+
+    // Top Card Slot Group
+    cardMeshGroup.position.set(0, gateHeight + 1.7, 0);
+    wallGroup.add(cardMeshGroup);
+}
+
+/**
+ * Generates an ultra-crisp CanvasTexture for the 3D card mounted on the gate
+ */
+function updatePuzzleCardVisuals(level) {
+    disposeHierarchy(cardMeshGroup);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    // Dark sleek carbon card background
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Border with glowing neon accent
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 506, 250);
+
+    // Header Badge: shape3D + Card Number
+    ctx.fillStyle = '#f97316';
+    ctx.font = '900 24px Outfit, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('shape3D', 28, 38);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 20px JetBrains Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`CARD #${level.cardNumber}`, 484, 38);
+
+    // Left: 3x3 Front Elevation Grid
+    const gridStartX = 34;
+    const gridStartY = 64;
+    const cellSize = 46;
+    const cellGap = 6;
+
+    for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+            ctx.fillStyle = level.frontGridColors[r][c] || '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(
+                gridStartX + c * (cellSize + cellGap),
+                gridStartY + r * (cellSize + cellGap),
+                cellSize,
+                cellSize,
+                8
+            );
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+    }
+
+    // Divider Line
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(206, 52);
+    ctx.lineTo(206, 228);
+    ctx.stroke();
+
+    // Right: Polyomino Piece Silhouettes
+    const pieceCount = level.pieces.length;
+    const slotWidth = 280 / pieceCount;
+    level.pieces.forEach((p, idx) => {
+        const cx = 224 + idx * slotWidth + slotWidth * 0.4;
+        const cy = 135;
+        ctx.fillStyle = p.color;
+        const norm = normalizeBlocks(p.solvedBlocks);
+        norm.forEach(([bx, by, bz]) => {
+            const px = cx + (bx - bz * 0.45) * 14;
+            const py = cy - (by - bz * 0.35) * 14;
+            ctx.fillRect(px - 7, py - 7, 13, 13);
+            ctx.strokeStyle = '#020617';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(px - 7, py - 7, 13, 13);
+        });
+    });
+
+    const cardTex = new THREE.CanvasTexture(canvas);
+    const cardGeo = new THREE.BoxGeometry(3.4, 1.7, 0.08);
+    const cardMat = new THREE.MeshBasicMaterial({ map: cardTex });
+    const sideMat = new THREE.MeshStandardMaterial({ color: 0x090d16 });
+    const cardMesh = new THREE.Mesh(cardGeo, [sideMat, sideMat, sideMat, sideMat, cardMat, cardMat]);
+    cardMeshGroup.add(cardMesh);
+
+    // Update Top-Right HUD Mini Card
+    const hudCardNum = document.getElementById('hud-card-num');
+    const hudGrid = document.getElementById('hud-target-grid');
+    if (hudCardNum) hudCardNum.textContent = `CARD #${level.cardNumber}`;
+    if (hudGrid) {
+        hudGrid.innerHTML = '';
+        for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 3; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'w-3.5 h-3.5 rounded-[4px] shadow-sm';
+                cell.style.backgroundColor = level.frontGridColors[r][c];
+                hudGrid.appendChild(cell);
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 3D POLYOMINO VOXEL GEOMETRY & MATH
+// ============================================================================
+function normalizeBlocks(blocks) {
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    blocks.forEach(([x, y, z]) => {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (z < minZ) minZ = z;
+    });
+    const shifted = blocks.map(([x, y, z]) => [x - minX, y - minY, z - minZ]);
+    shifted.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]));
+    return shifted;
+}
+
+function rotateBlocks90(blocks, axis) {
+    const rotated = blocks.map(([x, y, z]) => {
+        if (axis === 'y') return [-z, y, x];
+        if (axis === 'x') return [x, -z, y];
+        if (axis === 'z') return [-y, x, z];
+        return [x, y, z];
+    });
+    return normalizeBlocks(rotated);
+}
+
+/**
+ * Creates a glossy, beveled tactile toy block with high specular highlights
+ */
+function createSingleCubeMesh(colorHex, opacity = 1.0, isGhost = false) {
+    const group = new THREE.Group();
+
+    const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        roughness: isGhost ? 0.4 : 0.2,
+        metalness: isGhost ? 0.1 : 0.08,
+        transparent: opacity < 1.0,
+        opacity: opacity,
+        emissive: isGhost ? colorHex : 0x000000,
+        emissiveIntensity: isGhost ? 0.35 : 0.0
+    });
+
+    const cubeGeo = new THREE.BoxGeometry(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+    const mesh = new THREE.Mesh(cubeGeo, mat);
+    if (!isGhost) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+    }
+    group.add(mesh);
+
+    // Bevel edge lines
+    const edgeGeo = new THREE.EdgesGeometry(cubeGeo);
+    const edgeMat = new THREE.LineBasicMaterial({
+        color: isGhost ? 0xffffff : 0x0f172a,
+        transparent: true,
+        opacity: isGhost ? 0.75 : 0.4
+    });
+    const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+    group.add(edges);
+
+    return group;
+}
+
+/**
+ * Spawns an animated placement shockwave ripple on the baseplate
+ */
+function triggerPlacementRipple(worldPos) {
+    const ringGeo = new THREE.RingGeometry(0.1, 0.2, 32);
+    const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(worldPos.x, 0.09, worldPos.z);
+    ring.userData = { time: 0, maxLife: 0.35 };
+    rippleRingsGroup.add(ring);
+}
+
+/**
+ * Spawns festive confetti ribbons celebrating clean puzzle clearance
+ */
+function triggerConfettiBurst() {
+    disposeHierarchy(confettiGroup);
+    const colors = [0xf97316, 0x38bdf8, 0xfacc15, 0xec4899, 0x10b981, 0x8b5cf6];
+    for (let i = 0; i < 90; i++) {
+        const geo = new THREE.PlaneGeometry(0.18, 0.1);
+        const mat = new THREE.MeshBasicMaterial({
+            color: colors[Math.floor(Math.random() * colors.length)],
+            side: THREE.DoubleSide
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(
+            (Math.random() - 0.5) * 2.8,
+            1.2 + Math.random() * 2.5,
+            0.6 + (Math.random() - 0.5) * 1.5
+        );
+        mesh.userData = {
+            vel: new THREE.Vector3(
+                (Math.random() - 0.5) * 4.0,
+                3.5 + Math.random() * 4.0,
+                2.5 + Math.random() * 3.5
+            ),
+            rotSpeed: new THREE.Vector3(
+                (Math.random() - 0.5) * 12,
+                (Math.random() - 0.5) * 12,
+                (Math.random() - 0.5) * 12
+            )
+        };
+        confettiGroup.add(mesh);
+    }
+}
+
+// ============================================================================
+// LEVEL LOADING & PIECE PLACEMENT
+// ============================================================================
+function loadLevel(idx) {
+    currentLevelIdx = idx;
+    const level = LEVELS[currentLevelIdx];
+
+    const selectEl = document.getElementById('level-select');
+    if (selectEl && selectEl.value !== String(idx)) {
+        selectEl.value = String(idx);
+    }
+
+    disposeHierarchy(flyingBlocksGroup);
+    disposeHierarchy(confettiGroup);
+    if (laserCurtainMesh) laserCurtainMesh.material.opacity = 0;
+
+    timeLeft = maxTime;
+    wallProgress = 0;
+    gameState = 'playing';
+    placementHistory = [];
+
+    // Initialize piece states
+    levelPieces = level.pieces.map((p, index) => {
+        const canonical = normalizeBlocks(p.solvedBlocks);
+        let initialShape = canonical.map(b => [...b]);
+        if (index % 2 === 1) {
+            initialShape = rotateBlocks90(initialShape, 'y');
+        }
+        return {
+            id: p.id,
+            color: p.color,
+            name: p.name,
+            solvedBlocks: p.solvedBlocks.map(b => [...b]),
+            solvedNormalized: canonical,
+            currentShape: initialShape,
+            placed: false,
+            placedBlocks: []
+        };
+    });
+
+    selectedPieceId = levelPieces[0].id;
+    cursorGrid = { x: 1, z: 1 };
+    heightOffset = 0;
+    updateHeightIndicatorUI();
+
+    versusState.hintsUsedThisTurn = 0;
+    versusState.alignsUsedThisTurn = 0;
+    versusState.crashRetriesThisTurn = 0;
+
+    updatePuzzleCardVisuals(level);
+    renderPieceDock();
+    rebuildPlacedMeshes();
+    updateGhostPreview();
+    updateWallPosition();
+    updateVersusHUD();
+
+    if (versusState.active) {
+        const pName = versusState.activePlayer === 1 ? 'P1 烈焰橘' : 'P2 閃電藍';
+        showStatusBanner('⚔️', `第 ${versusState.currentRound} 回合：輪到【${pName}】挑戰 Card #${level.cardNumber}！`);
+    } else {
+        showStatusBanner('✨', `已載入 ${level.title}，請將指定積木組裝於 3×3 底座！`);
+    }
+}
+
+function isCellOccupied(gx, gy, gz, ignorePieceId = null) {
+    for (const p of levelPieces) {
+        if (!p.placed || p.id === ignorePieceId) continue;
+        for (const [bx, by, bz] of p.placedBlocks) {
+            if (bx === gx && by === gy && bz === gz) return true;
+        }
+    }
+    return false;
+}
+
+function computeCandidatePlacement(piece, targetX, targetZ) {
+    if (!piece) return { blocks: [], valid: false };
+
+    const shape = piece.currentShape;
+    let maxX = 0, maxZ = 0;
+    shape.forEach(([sx, sy, sz]) => {
+        if (sx > maxX) maxX = sx;
+        if (sz > maxZ) maxZ = sz;
+    });
+
+    const baseX = Math.max(0, Math.min(2 - maxX, targetX));
+    const baseZ = Math.max(0, Math.min(2 - maxZ, targetZ));
+
+    let chosenBaseY = 0;
+    if (heightOffset > 0) {
+        chosenBaseY = heightOffset - 1;
+    } else {
+        for (let testY = 0; testY <= 3; testY++) {
+            const collides = shape.some(([sx, sy, sz]) =>
+                isCellOccupied(baseX + sx, testY + sy, baseZ + sz)
+            );
+            if (!collides) {
+                chosenBaseY = testY;
+                break;
+            }
+        }
+    }
+
+    const worldBlocks = shape.map(([sx, sy, sz]) => [baseX + sx, chosenBaseY + sy, baseZ + sz]);
+
+    const hasCollision = worldBlocks.some(([gx, gy, gz]) =>
+        gx < 0 || gx > 2 || gz < 0 || gz > 2 || gy < 0 || gy > 4 || isCellOccupied(gx, gy, gz)
+    );
+
+    const exceedsGateHeight = worldBlocks.some(([, gy]) => gy > 2);
+
+    return {
+        blocks: worldBlocks,
+        valid: !hasCollision,
+        exceedsGateHeight
+    };
+}
+
+function updateGhostPreview() {
+    disposeHierarchy(ghostBlocksGroup);
+    if (gameState !== 'playing') return;
+
+    const piece = levelPieces.find(p => p.id === selectedPieceId && !p.placed);
+    if (!piece) return;
+
+    const candidate = computeCandidatePlacement(piece, cursorGrid.x, cursorGrid.z);
+    const ghostColor = !candidate.valid ? '#ef4444' : (candidate.exceedsGateHeight ? '#f59e0b' : piece.color);
+
+    candidate.blocks.forEach(([gx, gy, gz]) => {
+        const cube = createSingleCubeMesh(ghostColor, 0.48, true);
+        cube.position.copy(gridToWorld(gx, gy, gz));
+        ghostBlocksGroup.add(cube);
+    });
+}
+
+function rebuildPlacedMeshes() {
+    disposeHierarchy(placedBlocksGroup);
+    placedInteractiveMeshes = [];
+
+    levelPieces.forEach(piece => {
+        if (!piece.placed) return;
+        piece.placedBlocks.forEach(([gx, gy, gz]) => {
+            const cubeGroup = createSingleCubeMesh(piece.color, 1.0, false);
+            cubeGroup.position.copy(gridToWorld(gx, gy, gz));
+            cubeGroup.children[0].userData = { isPlacedPiece: true, pieceId: piece.id };
+            placedInteractiveMeshes.push(cubeGroup.children[0]);
+            placedBlocksGroup.add(cubeGroup);
+        });
+    });
+
+    const placedCount = levelPieces.filter(p => p.placed).length;
+    const counterEl = document.getElementById('placed-counter');
+    if (counterEl) {
+        counterEl.textContent = `已放 ${placedCount} / ${levelPieces.length}`;
+    }
+}
+
+function placeSelectedPieceAtCursor() {
+    if (gameState !== 'playing') return;
+    const piece = levelPieces.find(p => p.id === selectedPieceId && !p.placed);
+    if (!piece) return;
+
+    const candidate = computeCandidatePlacement(piece, cursorGrid.x, cursorGrid.z);
+    if (!candidate.valid) {
+        playSound('crash');
+        showStatusBanner('⚠️', '此位置與其他積木重疊或超出底座範圍！');
+        return;
+    }
+
+    piece.placed = true;
+    piece.placedBlocks = candidate.blocks.map(b => [...b]);
+    placementHistory.push(piece.id);
+
+    playSound('snap');
+    triggerPlacementRipple(gridToWorld(cursorGrid.x, 0, cursorGrid.z));
+
+    const nextUnplaced = levelPieces.find(p => !p.placed);
+    selectedPieceId = nextUnplaced ? nextUnplaced.id : null;
+
+    if (candidate.exceedsGateHeight) {
+        showStatusBanner('⚠️', '注意：部分積木超過第 3 層高度，推進牆門框可能會撞到！');
+    } else if (!nextUnplaced) {
+        showStatusBanner('🔥', '所有指定積木皆已擺放！快壓下「橘色 shape3D 液壓拉桿」穿牆過關！');
+    }
+
+    renderPieceDock();
+    rebuildPlacedMeshes();
+    updateGhostPreview();
+}
+
+function pickupPlacedPiece(pieceId) {
+    if (gameState !== 'playing') return;
+    const piece = levelPieces.find(p => p.id === pieceId);
+    if (!piece || !piece.placed) return;
+
+    piece.placed = false;
+    piece.placedBlocks = [];
+    selectedPieceId = piece.id;
+
+    // Remove from placement history
+    placementHistory = placementHistory.filter(id => id !== pieceId);
+
+    playSound('pickup');
+    renderPieceDock();
+    rebuildPlacedMeshes();
+    updateGhostPreview();
+    showStatusBanner('↩️', `已取回「${piece.name}」，可重新旋轉或調整！`);
+}
+
+function undoLastPlacement() {
+    if (placementHistory.length === 0) {
+        showStatusBanner('💡', '底座上沒有已擺放的積木可供復原！');
+        return;
+    }
+    const lastPieceId = placementHistory.pop();
+    pickupPlacedPiece(lastPieceId);
+}
+
+function rotateSelectedPiece(axis) {
+    if (gameState !== 'playing') return;
+    const piece = levelPieces.find(p => p.id === selectedPieceId && !p.placed);
+    if (!piece) {
+        showStatusBanner('💡', '請先選擇下方一個尚未放置的積木！');
+        return;
+    }
+    piece.currentShape = rotateBlocks90(piece.currentShape, axis);
+    playSound('rotate');
+    updateGhostPreview();
+    renderPieceDock();
+}
+
+function snapPieceOrientation() {
+    if (gameState !== 'playing') return;
+    const piece = levelPieces.find(p => p.id === selectedPieceId && !p.placed);
+    if (!piece) {
+        showStatusBanner('💡', '請先點選下方一個尚未放置的積木！');
+        return;
+    }
+    piece.currentShape = piece.solvedNormalized.map(b => [...b]);
+    versusState.alignsUsedThisTurn++;
+    playSound('rotate');
+    updateGhostPreview();
+    renderPieceDock();
+    showStatusBanner('🧭', `已將「${piece.name}」自動對齊至正確立體方向！`);
+}
+
+function updateHeightIndicatorUI() {
+    const label = document.getElementById('height-indicator');
+    if (!label) return;
+    label.textContent = heightOffset === 0 ? '自動落底' : `鎖定第 ${heightOffset} 層`;
+}
+
+function adjustHeightOffset(delta) {
+    heightOffset = (heightOffset + delta) % 4;
+    updateHeightIndicatorUI();
+    playSound('rotate');
+    updateGhostPreview();
+}
+
+function clearAllPlacedPieces() {
+    if (gameState !== 'playing') return;
+    levelPieces.forEach(p => {
+        p.placed = false;
+        p.placedBlocks = [];
+    });
+    placementHistory = [];
+    selectedPieceId = levelPieces[0]?.id || null;
+    playSound('pickup');
+    renderPieceDock();
+    rebuildPlacedMeshes();
+    updateGhostPreview();
+    showStatusBanner('🗑️', '已清空底座上的所有積木！');
+}
+
+function useHintStep() {
+    if (gameState !== 'playing') return;
+    const targetPiece = levelPieces.find(p => {
+        if (!p.placed) return true;
+        const a = JSON.stringify(normalizeBlocks(p.placedBlocks));
+        const b = JSON.stringify(normalizeBlocks(p.solvedBlocks));
+        return a !== b || p.placedBlocks[0][0] !== p.solvedBlocks[0][0] || p.placedBlocks[0][1] !== p.solvedBlocks[0][1] || p.placedBlocks[0][2] !== p.solvedBlocks[0][2];
+    });
+
+    if (!targetPiece) {
+        showStatusBanner('🎉', '所有積木皆已在精確位置上！請直接壓下橘色拉桿過關！');
+        return;
+    }
+
+    // Remove any conflicting pieces
+    levelPieces.forEach(other => {
+        if (other.id === targetPiece.id || !other.placed) return;
+        const overlaps = other.placedBlocks.some(([ox, oy, oz]) =>
+            targetPiece.solvedBlocks.some(([sx, sy, sz]) => ox === sx && oy === sy && oz === sz)
+        );
+        if (overlaps) {
+            other.placed = false;
+            other.placedBlocks = [];
+            placementHistory = placementHistory.filter(id => id !== other.id);
+        }
+    });
+
+    targetPiece.currentShape = targetPiece.solvedNormalized.map(b => [...b]);
+    targetPiece.placed = true;
+    targetPiece.placedBlocks = targetPiece.solvedBlocks.map(b => [...b]);
+    placementHistory.push(targetPiece.id);
+
+    versusState.hintsUsedThisTurn++;
+    playSound('snap');
+
+    const nextUnplaced = levelPieces.find(p => !p.placed);
+    selectedPieceId = nextUnplaced ? nextUnplaced.id : null;
+
+    renderPieceDock();
+    rebuildPlacedMeshes();
+    updateGhostPreview();
+    showStatusBanner('💡', `提示完成：已為您精準放置「${targetPiece.name}」！`);
+}
+
+function renderPieceDock() {
+    const dock = document.getElementById('piece-dock');
+    if (!dock) return;
+    dock.innerHTML = '';
+
+    levelPieces.forEach((piece, idx) => {
+        const isSelected = piece.id === selectedPieceId && !piece.placed;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `piece-card rounded-2xl p-2.5 border border-slate-700/80 bg-slate-900/80 flex flex-col items-center justify-between min-h-[82px] cursor-pointer shadow-lg ${isSelected ? 'selected' : ''} ${piece.placed ? 'placed' : ''}`;
+
+        // Mini 3D Isometric SVG representation of the piece
+        const norm = normalizeBlocks(piece.currentShape);
+        let svgCells = '';
+        norm.forEach(([bx, by, bz]) => {
+            const px = 28 + (bx - bz * 0.45) * 11;
+            const py = 28 - (by - bz * 0.35) * 11;
+            svgCells += `<rect x="${px - 5}" y="${py - 5}" width="10" height="10" rx="2.5" fill="${piece.color}" stroke="#0b1120" stroke-width="1.2"/>`;
+        });
+
+        card.innerHTML = `
+            <div class="w-full flex items-center justify-between text-[9px] text-slate-400 font-mono-num font-bold">
+                <span>[${idx + 1}]</span>
+                <span>${piece.placed ? '✔ 已放' : ''}</span>
+            </div>
+            <svg viewBox="0 0 64 48" class="w-14 h-10 overflow-visible my-0.5">${svgCells}</svg>
+            <div class="text-[10px] font-bold text-slate-200 truncate w-full text-center">${piece.placed ? '點此取回' : piece.name}</div>
+        `;
+
+        card.onclick = () => {
+            if (gameState !== 'playing') return;
+            if (piece.placed) {
+                pickupPlacedPiece(piece.id);
+            } else {
+                selectedPieceId = piece.id;
+                playSound('rotate');
+                renderPieceDock();
+                updateGhostPreview();
+            }
+        };
+
+        dock.appendChild(card);
+    });
+}
+
+// ============================================================================
+// WALL ADVANCE, HYDRAULIC RUSH & CRASH PHYSICS
+// ============================================================================
+function updateWallPosition() {
+    if (!wallGroup) return;
+    const startZ = -3.4;
+    const endZ = 2.35;
+    wallGroup.position.z = startZ + (endZ - startZ) * wallProgress;
+
+    // Update LED light colors on rails
+    if (leftRailLightMesh && rightRailLightMesh) {
+        if (timeLeft <= 12 && gameMode === 'timed' && gameState === 'playing') {
+            leftRailLightMesh.material.color.setHex(0xef4444); // red alert
+            rightRailLightMesh.material.color.setHex(0xef4444);
+        } else if (gameState === 'rushing') {
+            leftRailLightMesh.material.color.setHex(0xf97316); // rush orange
+            rightRailLightMesh.material.color.setHex(0xf97316);
+        } else {
+            leftRailLightMesh.material.color.setHex(0x10b981); // normal green
+            rightRailLightMesh.material.color.setHex(0x10b981);
+        }
+    }
+
+    // Update countdown timer display
+    const timerDisplay = document.getElementById('timer-display');
+    const timerPanel = document.getElementById('timer-panel');
+    if (timerDisplay) {
+        if (gameMode === 'practice' && !versusState.active) {
+            timerDisplay.textContent = '自由練習';
+            timerDisplay.className = 'text-base sm:text-lg font-black text-sky-400 leading-none mt-1';
+            timerPanel?.classList.remove('timer-urgent');
+        } else {
+            timerDisplay.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+            if (timeLeft <= 10 && gameState === 'playing') {
+                timerDisplay.className = 'text-xl sm:text-2xl font-black font-mono-num text-rose-400 leading-none mt-1';
+                timerPanel?.classList.add('timer-urgent');
+
+                // Suspense tick sound once per second
+                const currentSec = Math.floor(timeLeft);
+                if (currentSec !== lastTickSecond) {
+                    lastTickSecond = currentSec;
+                    playSound('tick');
+                }
+            } else {
+                timerDisplay.className = 'text-xl sm:text-2xl font-black font-mono-num text-emerald-400 leading-none mt-1';
+                timerPanel?.classList.remove('timer-urgent');
+            }
+        }
+    }
+}
+
+function triggerWallRush() {
+    if (gameState !== 'playing') return;
+
+    // Depress the physical orange lever in 3D
+    if (orangeLeverMesh) {
+        orangeLeverMesh.position.y = 0.04;
+        setTimeout(() => {
+            if (orangeLeverMesh) orangeLeverMesh.position.y = 0.16;
+        }, 220);
+    }
+
+    gameState = 'rushing';
+    disposeHierarchy(ghostBlocksGroup);
+    if (laserCurtainMesh) laserCurtainMesh.material.opacity = 0.45;
+
+    playSound('rush');
+    showStatusBanner('⏩', 'shape3D 液壓推進牆高速檢驗中...');
+}
+
+function evaluateEscapeOutcome() {
+    const unplacedPieces = levelPieces.filter(p => !p.placed);
+    if (unplacedPieces.length > 0) {
+        triggerCrashPhysics(`尚有 ${unplacedPieces.length} 個指定積木未擺放至底座！`);
+        return;
+    }
+
+    // Check if any block extends beyond 3x3x3 bounds
+    for (const piece of levelPieces) {
+        for (const [gx, gy, gz] of piece.placedBlocks) {
+            if (gx < 0 || gx > 2 || gy < 0 || gy > 2 || gz < 0 || gz > 2) {
+                triggerCrashPhysics(`「${piece.name}」超出 3×3×3 空間穿牆門框，被推進牆撞飛！`);
+                return;
+            }
+        }
+    }
+
+    // Success! Escape solved!
+    gameState = 'won';
+    if (laserCurtainMesh) laserCurtainMesh.material.opacity = 0.0;
+    playSound('win');
+    triggerConfettiBurst();
+
+    // Mark level as completed in localStorage
+    saveLevelCompleted(currentLevelIdx, (maxTime - timeLeft).toFixed(1));
+
+    showResultModal(true, '太震撼了！所有積木完美組合為 3×3×3 立體結構並俐落穿過門框！');
+}
+
+function triggerCrashPhysics(reason) {
+    gameState = 'crashed';
+    if (laserCurtainMesh) laserCurtainMesh.material.opacity = 0.0;
+    playSound('crash');
+
+    // Camera shake
+    cameraShakeTime = 0.45;
+    cameraShakeIntensity = 0.35;
+
+    disposeHierarchy(placedBlocksGroup);
+    disposeHierarchy(flyingBlocksGroup);
+
+    levelPieces.forEach(piece => {
+        if (!piece.placed) return;
+        piece.placedBlocks.forEach(([gx, gy, gz]) => {
+            const cube = createSingleCubeMesh(piece.color, 1.0, false);
+            cube.position.copy(gridToWorld(gx, gy, gz));
+            cube.userData.velocity = new THREE.Vector3(
+                (Math.random() - 0.5) * 5.0,
+                3.0 + Math.random() * 4.0,
+                3.6 + Math.random() * 4.5
+            );
+            cube.userData.rotSpeed = new THREE.Vector3(
+                (Math.random() - 0.5) * 9,
+                (Math.random() - 0.5) * 9,
+                (Math.random() - 0.5) * 9
+            );
+            flyingBlocksGroup.add(cube);
+        });
+    });
+
+    setTimeout(() => {
+        if (gameState === 'crashed') {
+            showResultModal(false, reason);
+        }
+    }, 700);
+}
+
+// ============================================================================
+// LEVEL COMPLETION STORAGE & MODALS
+// ============================================================================
+function saveLevelCompleted(lvlIdx, timeSpent) {
+    try {
+        const key = `shape3d_lvl_${lvlIdx}`;
+        const prevBest = localStorage.getItem(key);
+        if (!prevBest || parseFloat(timeSpent) < parseFloat(prevBest)) {
+            localStorage.setItem(key, timeSpent);
+        }
+        updateLevelSelectOptions();
+    } catch (e) {}
+}
+
+function isModalVisible() {
+    const modal = document.getElementById('modal-overlay');
+    return modal && !modal.classList.contains('hidden');
+}
+
+function closeModal() {
+    const modal = document.getElementById('modal-overlay');
+    if (modal) modal.classList.add('hidden');
+}
+
+let bannerTimeout = null;
+function showStatusBanner(icon, message) {
+    const banner = document.getElementById('status-banner');
+    const iconEl = document.getElementById('status-icon');
+    const textEl = document.getElementById('status-text');
+    if (!banner || !iconEl || !textEl) return;
+
+    iconEl.textContent = icon;
+    textEl.textContent = message;
+    banner.classList.remove('opacity-0', '-translate-y-2');
+    banner.classList.add('opacity-100', 'translate-y-0');
+
+    if (bannerTimeout) clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', '-translate-y-2');
+    }, 3800);
+}
+
+function calculateTurnScore(passed) {
+    const usedSeconds = parseFloat((maxTime - timeLeft).toFixed(1));
+    const remainingSeconds = Math.max(0, parseFloat(timeLeft.toFixed(1)));
+
+    if (passed) {
+        const baseScore = 1000;
+        const speedBonus = Math.round(remainingSeconds * 25);
+        const isPureManual = (versusState.hintsUsedThisTurn === 0 && versusState.alignsUsedThisTurn === 0 && versusState.crashRetriesThisTurn === 0);
+        const pureBonus = isPureManual ? 300 : 0;
+        const assistPenalty = (versusState.hintsUsedThisTurn * 250) + (versusState.alignsUsedThisTurn * 80) + (versusState.crashRetriesThisTurn * 150);
+        const total = Math.max(200, baseScore + speedBonus + pureBonus - assistPenalty);
+
+        return {
+            passed: true,
+            timeUsed: usedSeconds,
+            total,
+            breakdown: `穿牆成功 +${baseScore}｜速度加成 +${speedBonus}${pureBonus ? '｜純手拼無輔助 +300' : ''}${assistPenalty ? `｜輔助扣分 -${assistPenalty}` : ''}`
+        };
+    } else {
+        let validPiecesCount = 0;
+        levelPieces.forEach(p => {
+            if (p.placed && p.placedBlocks.every(([gx, gy, gz]) => gx >= 0 && gx <= 2 && gy >= 0 && gy <= 2 && gz >= 0 && gz <= 2)) {
+                validPiecesCount++;
+            }
+        });
+        const partialScore = validPiecesCount * 60;
+        return {
+            passed: false,
+            timeUsed: usedSeconds,
+            total: partialScore,
+            breakdown: `未通關（底座有效積木 ${validPiecesCount} 塊 × 60 = +${partialScore} 分）`
+        };
+    }
+}
+
+function updateVersusHUD() {
+    const hud = document.getElementById('versus-hud');
+    const toggleBtn = document.getElementById('btn-versus-toggle');
+    const resetWallLabel = document.getElementById('reset-wall-label');
+
+    if (!versusState.active) {
+        hud.classList.add('hidden');
+        toggleBtn.innerHTML = '<span>⚔️ 雙人對戰PK</span>';
+        toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-fuchsia-600/25 hover:bg-fuchsia-600/40 border border-fuchsia-400/50 text-fuchsia-200 text-xs font-extrabold transition shadow';
+        if (resetWallLabel) resetWallLabel.textContent = '🔄 藍色按鈕重設牆面';
+        return;
+    }
+
+    hud.classList.remove('hidden');
+    toggleBtn.innerHTML = '<span>🚪 退出雙人PK</span>';
+    toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-rose-600/40 hover:bg-rose-600/60 border border-rose-400/50 text-rose-200 text-xs font-extrabold transition shadow';
+    if (resetWallLabel) resetWallLabel.textContent = '🧹 藍色按鈕重擺積木';
+
+    document.getElementById('versus-round-badge').textContent = `ROUND ${versusState.currentRound} / ${versusState.totalRounds}`;
+    document.getElementById('p1-score-text').textContent = `${versusState.p1TotalScore} 分`;
+    document.getElementById('p2-score-text').textContent = `${versusState.p2TotalScore} 分`;
+
+    const p1Card = document.getElementById('p1-hud-card');
+    const p2Card = document.getElementById('p2-hud-card');
+    const p1Badge = document.getElementById('p1-turn-badge');
+    const p2Badge = document.getElementById('p2-turn-badge');
+
+    if (versusState.activePlayer === 1) {
+        p1Card.className = 'px-3.5 py-1.5 rounded-xl border transition-all flex items-center gap-2.5 bg-orange-500/25 border-orange-400 shadow-lg scale-105';
+        p2Card.className = 'px-3.5 py-1.5 rounded-xl border transition-all flex items-center gap-2.5 bg-slate-900/70 border-slate-700 opacity-65';
+        p1Badge.classList.remove('hidden');
+        p2Badge.classList.add('hidden');
+    } else {
+        p1Card.className = 'px-3.5 py-1.5 rounded-xl border transition-all flex items-center gap-2.5 bg-slate-900/70 border-slate-700 opacity-65';
+        p2Card.className = 'px-3.5 py-1.5 rounded-xl border transition-all flex items-center gap-2.5 bg-sky-500/25 border-sky-400 shadow-lg scale-105';
+        p1Badge.classList.add('hidden');
+        p2Badge.classList.remove('hidden');
+    }
+}
+
+function openVersusSetupModal() {
+    const modal = document.getElementById('modal-overlay');
+    const title = document.getElementById('modal-title');
+    const body = document.getElementById('modal-body');
+    const actions = document.getElementById('modal-actions');
+
+    title.innerHTML = `<span class="text-fuchsia-400">⚔️ shape3D 雙人空間 PK 錦標賽</span>`;
+    body.innerHTML = `
+        <div class="space-y-3.5 text-sm text-slate-200">
+            <p>與對手展開最刺激的 <strong>雙人立體穿牆競速賽</strong>！每一回合雙方將輪流挑戰<strong>同一張題目卡</strong>，比拼空間直覺、速度與零失誤穿牆！</p>
+            <div class="bg-slate-900/90 border border-fuchsia-500/30 rounded-2xl p-4 space-y-2 text-xs">
+                <div class="font-extrabold text-fuchsia-300 text-sm mb-1">🏆 積分規則</div>
+                <div class="flex justify-between"><span>✔ 成功穿牆基礎分：</span><span class="font-bold text-emerald-400">+1,000 分</span></div>
+                <div class="flex justify-between"><span>⚡ 剩餘秒數速度加成：</span><span class="font-bold text-amber-300">剩餘秒數 × 25 分</span></div>
+                <div class="flex justify-between"><span>🧠 純手拼無輔助獎勵：</span><span class="font-bold text-sky-300">+300 分</span></div>
+                <div class="flex justify-between text-rose-300"><span>💡 提示 / 自動對齊 / 撞牆搶救：</span><span>扣減 250 / 80 / 150 分</span></div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3">
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">選擇賽制模式：</label>
+                <select id="versus-preset-select" class="w-full bg-slate-800 text-white text-xs font-bold rounded-lg px-3 py-2 border border-slate-600 focus:outline-none">
+                    <option value="standard">🔥 標準三局錦標賽 (Card #08 → #67 → #88)</option>
+                    <option value="current">🎯 單局決死戰 (直接對決當前題目卡)</option>
+                    <option value="master">👑 大師三局巔峰賽 (Card #67 → #88 → #99)</option>
+                </select>
+            </div>
+        </div>
+    `;
+    actions.innerHTML = `
+        <button onclick="closeModal();" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-300 text-sm cursor-pointer">取消</button>
+        <button onclick="startVersusMatch();" class="btn-rush px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">🔥 開始雙人對決！</button>
+    `;
+    modal.classList.remove('hidden');
+}
+
+function startVersusMatch() {
+    const presetEl = document.getElementById('versus-preset-select');
+    const preset = presetEl ? presetEl.value : 'standard';
+
+    let roundLevels = [1, 0, 5];
+    if (preset === 'current') {
+        roundLevels = [currentLevelIdx];
+    } else if (preset === 'master') {
+        roundLevels = [0, 5, 6];
+    }
+
+    gameMode = 'timed';
+    const modeBtn = document.getElementById('btn-mode-toggle');
+    if (modeBtn) {
+        modeBtn.textContent = '⏱ 60秒推進模式';
+        modeBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition flex items-center gap-1';
+    }
+
+    versusState = {
+        active: true,
+        currentRound: 1,
+        totalRounds: roundLevels.length,
+        roundLevels: roundLevels,
+        activePlayer: 1,
+        hintsUsedThisTurn: 0,
+        alignsUsedThisTurn: 0,
+        crashRetriesThisTurn: 0,
+        p1TotalScore: 0,
+        p2TotalScore: 0,
+        history: []
+    };
+
+    closeModal();
+    loadLevel(roundLevels[0]);
+}
+
+function exitVersusMode() {
+    versusState.active = false;
+    updateVersusHUD();
+    showStatusBanner('👤', '已返回單人挑戰模式！');
+}
+
+function commitVersusTurn(passed) {
+    const turnScore = calculateTurnScore(passed);
+    const level = LEVELS[currentLevelIdx];
+
+    if (versusState.activePlayer === 1) {
+        versusState.p1TotalScore += turnScore.total;
+        versusState.history[versusState.currentRound - 1] = {
+            round: versusState.currentRound,
+            cardNumber: level.cardNumber,
+            levelIdx: currentLevelIdx,
+            p1: turnScore,
+            p2: null
+        };
+        updateVersusHUD();
+        showPassToPlayer2Modal(turnScore);
+    } else {
+        versusState.p2TotalScore += turnScore.total;
+        const roundRecord = versusState.history[versusState.currentRound - 1];
+        roundRecord.p2 = turnScore;
+        updateVersusHUD();
+        showVersusRoundSummaryModal(roundRecord);
+    }
+}
+
+function showPassToPlayer2Modal(p1Result) {
+    // Clear pieces so P2 cannot peek at P1's arrangement
+    levelPieces.forEach(p => {
+        p.placed = false;
+        p.placedBlocks = [];
+    });
+    rebuildPlacedMeshes();
+
+    const modal = document.getElementById('modal-overlay');
+    const title = document.getElementById('modal-title');
+    const body = document.getElementById('modal-body');
+    const actions = document.getElementById('modal-actions');
+
+    title.innerHTML = `<span class="text-orange-400">🔥 P1 烈焰橘 回合結束！</span>`;
+    body.innerHTML = `
+        <div class="space-y-3.5">
+            <div class="bg-slate-900/90 border border-orange-500/40 rounded-2xl p-4 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-orange-300">P1 本局戰報（Card #${LEVELS[currentLevelIdx].cardNumber}）</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${p1Result.passed ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white'}">${p1Result.passed ? '✔ 穿牆成功' : '💥 撞牆失敗'}</span>
+                </div>
+                <div class="text-2xl font-black text-white font-mono-num">+${p1Result.total} 分 <span class="text-xs font-normal text-slate-400">（耗時 ${p1Result.timeUsed} 秒）</span></div>
+                <p class="text-xs text-slate-300">${p1Result.breakdown}</p>
+            </div>
+            <div class="bg-sky-950/50 border border-sky-400/40 rounded-2xl p-3.5 text-xs text-sky-200">
+                ⚡ 接下來請將操作交給 <strong>【P2 閃電藍】</strong>！底座已自動清空，P2 將挑戰<strong>同一張題目卡（Card #${LEVELS[currentLevelIdx].cardNumber}）</strong>！
+            </div>
+        </div>
+    `;
+    actions.innerHTML = `
+        <button onclick="beginPlayer2Turn();" class="btn-reset px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">⚡ 準備好了！開始 P2 回合 ▶</button>
+    `;
+    modal.classList.remove('hidden');
+}
+
+function beginPlayer2Turn() {
+    closeModal();
+    versusState.activePlayer = 2;
+    loadLevel(currentLevelIdx);
+}
+
+function showVersusRoundSummaryModal(roundRecord) {
+    const modal = document.getElementById('modal-overlay');
+    const title = document.getElementById('modal-title');
+    const body = document.getElementById('modal-body');
+    const actions = document.getElementById('modal-actions');
+
+    const isFinalRound = versusState.currentRound >= versusState.totalRounds;
+    let roundWinnerBanner = '';
+    if (roundRecord.p1.total > roundRecord.p2.total) {
+        roundWinnerBanner = `<span class="text-orange-400 font-black">🔥 本回合由【P1 烈焰橘】勝出！</span>`;
+    } else if (roundRecord.p2.total > roundRecord.p1.total) {
+        roundWinnerBanner = `<span class="text-sky-400 font-black">⚡ 本回合由【P2 閃電藍】勝出！</span>`;
+    } else {
+        roundWinnerBanner = `<span class="text-amber-300 font-black">🤝 本回合雙方平手！</span>`;
+    }
+
+    title.innerHTML = `<span class="text-fuchsia-400">📊 第 ${roundRecord.round} 回合結算</span>`;
+    body.innerHTML = `
+        <div class="space-y-3.5">
+            <div class="text-center text-sm bg-slate-900/80 py-2.5 rounded-xl border border-slate-700">${roundWinnerBanner}</div>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-orange-950/40 border border-orange-500/40 rounded-2xl p-3.5 space-y-1">
+                    <div class="text-xs font-black text-orange-300">P1 烈焰橘</div>
+                    <div class="text-xl font-black text-white font-mono-num">+${roundRecord.p1.total} 分</div>
+                    <div class="text-[11px] text-slate-300">${roundRecord.p1.passed ? `✔ 穿牆 (${roundRecord.p1.timeUsed}s)` : '💥 撞牆'}</div>
+                </div>
+                <div class="bg-sky-950/40 border border-sky-500/40 rounded-2xl p-3.5 space-y-1">
+                    <div class="text-xs font-black text-sky-300">P2 閃電藍</div>
+                    <div class="text-xl font-black text-white font-mono-num">+${roundRecord.p2.total} 分</div>
+                    <div class="text-[11px] text-slate-300">${roundRecord.p2.passed ? `✔ 穿牆 (${roundRecord.p2.timeUsed}s)` : '💥 撞牆'}</div>
+                </div>
+            </div>
+            <div class="bg-slate-900 border border-slate-700 rounded-xl p-3 flex items-center justify-around text-xs font-black">
+                <span class="text-orange-300">P1 累積：${versusState.p1TotalScore} 分</span>
+                <span class="text-slate-500">|</span>
+                <span class="text-sky-300">P2 累積：${versusState.p2TotalScore} 分</span>
+            </div>
+        </div>
+    `;
+
+    if (isFinalRound) {
+        actions.innerHTML = `
+            <button onclick="showVersusGrandFinaleModal();" class="btn-rush px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">🏆 查看總冠軍頒獎典禮 ▶</button>
+        `;
+    } else {
+        actions.innerHTML = `
+            <button onclick="advanceToNextVersusRound();" class="btn-rush px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">🔥 進入第 ${versusState.currentRound + 1} 回合 ▶</button>
+        `;
+    }
+    modal.classList.remove('hidden');
+}
+
+function advanceToNextVersusRound() {
+    closeModal();
+    versusState.currentRound++;
+    versusState.activePlayer = 1;
+    const nextLevelIdx = versusState.roundLevels[versusState.currentRound - 1];
+    loadLevel(nextLevelIdx);
+}
+
+function showVersusGrandFinaleModal() {
+    playSound('win');
+    triggerConfettiBurst();
+
+    const modal = document.getElementById('modal-overlay');
+    const title = document.getElementById('modal-title');
+    const body = document.getElementById('modal-body');
+    const actions = document.getElementById('modal-actions');
+
+    const p1 = versusState.p1TotalScore;
+    const p2 = versusState.p2TotalScore;
+    let championTitle = '';
+    if (p1 > p2) {
+        championTitle = `🏆 總冠軍：【P1 烈焰橘】以 ${p1} 比 ${p2} 奪冠！`;
+    } else if (p2 > p1) {
+        championTitle = `🏆 總冠軍：【P2 閃電藍】以 ${p2} 比 ${p1} 奪冠！`;
+    } else {
+        championTitle = `🏆 傳奇平局！雙方同為 ${p1} 分！`;
+    }
+
+    const rowsHtml = versusState.history.map(h => `
+        <div class="flex items-center justify-between text-xs py-2 border-b border-slate-800">
+            <span class="font-bold text-slate-300">R${h.round} (Card #${h.cardNumber})</span>
+            <span class="font-mono-num font-bold text-orange-300">P1: +${h.p1.total}</span>
+            <span class="font-mono-num font-bold text-sky-300">P2: +${h.p2.total}</span>
+        </div>
+    `).join('');
+
+    title.innerHTML = `<span class="text-amber-400">👑 shape3D 錦標賽總冠軍揭曉！</span>`;
+    body.innerHTML = `
+        <div class="space-y-3.5">
+            <div class="bg-gradient-to-r from-amber-500/20 via-fuchsia-500/20 to-sky-500/20 border border-amber-400/50 rounded-2xl p-4 text-center">
+                <div class="text-lg font-black text-white">${championTitle}</div>
+                <p class="text-xs text-amber-200 mt-1">恭喜兩位頂尖空間邏輯選手！</p>
+            </div>
+            <div class="bg-slate-900/90 rounded-2xl p-3.5 border border-slate-700 space-y-1">
+                <div class="text-xs font-extrabold text-slate-400 mb-1">各回合戰績統計</div>
+                ${rowsHtml}
+            </div>
+        </div>
+    `;
+    actions.innerHTML = `
+        <button onclick="closeModal(); exitVersusMode();" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-300 text-sm cursor-pointer">返回單人模式</button>
+        <button onclick="openVersusSetupModal();" class="btn-rush px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">⚔️ 再來一場 PK</button>
+    `;
+    modal.classList.remove('hidden');
+}
+
+function showResultModal(passed, reason) {
+    if (versusState.active) {
+        if (passed) {
+            commitVersusTurn(true);
+            return;
+        }
+        if (timeLeft > 2.0) {
+            const modal = document.getElementById('modal-overlay');
+            const title = document.getElementById('modal-title');
+            const body = document.getElementById('modal-body');
+            const actions = document.getElementById('modal-actions');
+            const pName = versusState.activePlayer === 1 ? 'P1 烈焰橘' : 'P2 閃電藍';
+
+            title.innerHTML = `<span class="text-rose-400">💥 ${pName} 穿牆失敗！</span>`;
+            body.innerHTML = `
+                <div class="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-4 text-rose-200 space-y-2">
+                    <p class="text-sm text-white font-bold">${reason}</p>
+                    <p class="text-xs text-amber-300">⏱ 計時牆尚餘 <strong>${timeLeft.toFixed(1)} 秒</strong>！您可以扣 150 分立即退回推進牆繼續搶救，或直接結束結算部分積分。</p>
+                </div>
+            `;
+            actions.innerHTML = `
+                <button onclick="closeModal(); commitVersusTurn(false);" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-300 text-sm cursor-pointer">⏭ 結束回合結算</button>
+                <button onclick="closeModal(); versusState.crashRetriesThisTurn++; resumeWallAfterCrash();" class="btn-reset px-5 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">🔄 退回牆面繼續搶救 (-150分)</button>
+            `;
+            modal.classList.remove('hidden');
+            return;
+        } else {
+            commitVersusTurn(false);
+            return;
+        }
+    }
+
+    // 1-Player Result Modal
+    const modal = document.getElementById('modal-overlay');
+    const title = document.getElementById('modal-title');
+    const body = document.getElementById('modal-body');
+    const actions = document.getElementById('modal-actions');
+    const usedSeconds = (maxTime - timeLeft).toFixed(1);
+
+    if (passed) {
+        title.innerHTML = `<span class="text-emerald-400 font-brand">🎉 穿牆成功！ESCAPE SOLVED!</span>`;
+        body.innerHTML = `
+            <div class="bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-4 space-y-2.5">
+                <p class="font-bold text-white text-base">${reason}</p>
+                <div class="flex items-center justify-between text-xs text-emerald-300 border-t border-emerald-500/30 pt-2 font-mono-num">
+                    <span>⏱ 闖關耗時：<strong>${usedSeconds} 秒</strong></span>
+                    <span>⚡ 剩餘秒數：<strong>${timeLeft.toFixed(1)} 秒</strong></span>
+                </div>
+            </div>
+        `;
+        const nextIdx = (currentLevelIdx + 1) % LEVELS.length;
+        actions.innerHTML = `
+            <button onclick="closeModal(); resetWallAndTimer();" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-200 text-sm cursor-pointer">🔄 再玩一次本關</button>
+            <button onclick="closeModal(); loadLevel(${nextIdx});" class="btn-rush px-5 py-2 rounded-xl font-black text-white text-sm cursor-pointer">⏭ 挑戰下一張題目卡</button>
+        `;
+    } else {
+        title.innerHTML = `<span class="text-rose-400 font-brand">💥 穿牆撞毀！WALL CRASHED!</span>`;
+        body.innerHTML = `
+            <div class="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-4 space-y-2">
+                <p class="font-bold text-white">${reason}</p>
+                <p class="text-xs text-rose-200">別氣餒！您可以點擊「退回牆面繼續調整」保留目前已拼好的積木並重設計時。</p>
+            </div>
+        `;
+        actions.innerHTML = `
+            <button onclick="closeModal(); loadLevel(${currentLevelIdx});" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold text-slate-300 text-sm cursor-pointer">🗑️ 清空重來</button>
+            <button onclick="closeModal(); resetWallAndTimer();" class="btn-reset px-5 py-2 rounded-xl font-black text-white text-sm cursor-pointer">🔄 退回牆面繼續調整</button>
+        `;
+    }
+    modal.classList.remove('hidden');
+}
+
+function showHelpModal() {
+    const modal = document.getElementById('modal-overlay');
+    const title = document.getElementById('modal-title');
+    const body = document.getElementById('modal-body');
+    const actions = document.getElementById('modal-actions');
+
+    title.innerHTML = `<span class="text-sky-400 font-brand">📘 shape3D 空間拼圖玩法秘笈</span>`;
+    body.innerHTML = `
+        <div class="space-y-3.5 text-xs sm:text-sm text-slate-200">
+            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5 space-y-1.5">
+                <div class="font-extrabold text-amber-400 text-sm">1. 觀察題目卡正面 3×3 正視圖</div>
+                <p class="text-slate-300">推進牆上方插著本關卡片：卡片右側顯示<strong>必須使用的積木形狀</strong>；左側為<strong>從正前方望向門框時看到的 3×3 顏色遮擋圖</strong>。</p>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5 space-y-2">
+                <div class="font-extrabold text-sky-400 text-sm">2. 靈活三維翻轉與擺放</div>
+                <ul class="list-disc list-inside space-y-1 text-slate-300">
+                    <li>點選下方積木卡片，使用 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">R</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">Q</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">E</kbd> 進行三軸 90° 旋轉。</li>
+                    <li>卡關時可使用 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">A</kbd> 自動對齊至正確角度。</li>
+                    <li>滑鼠游標移至中央 3×3 底座可見半透明落點導引，<strong>點擊格子即可放置</strong>；<strong>點擊底座上積木即可取回</strong>。</li>
+                    <li>按住滑鼠左鍵拖曳可 <strong>360° 自由旋轉視角</strong>，亦可點擊下方「👁️ 正視門框」一鍵比對！</li>
+                </ul>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5 space-y-1.5">
+                <div class="font-extrabold text-orange-400 text-sm">3. 壓下液壓拉桿穿牆過關！</div>
+                <p class="text-slate-300">當積木全部整齊擺入 3×3×3 空間後，點擊「⏩ 壓下拉桿穿牆」或底座前方橘色拉桿，讓牆面高速穿過積木即宣告勝利！</p>
+            </div>
+        </div>
+    `;
+    actions.innerHTML = `
+        <button onclick="closeModal();" class="btn-rush px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">了解，開始挑戰！</button>
+    `;
+    modal.classList.remove('hidden');
+}
+
+function resetWallAndTimer() {
+    if (blueButtonMesh) {
+        blueButtonMesh.position.y = 0.08;
+        setTimeout(() => {
+            if (blueButtonMesh) blueButtonMesh.position.y = 0.16;
+        }, 220);
+    }
+
+    if (versusState.active) {
+        if (gameState === 'playing') {
+            clearAllPlacedPieces();
+        }
+        return;
+    }
+
+    disposeHierarchy(flyingBlocksGroup);
+    disposeHierarchy(confettiGroup);
+    if (laserCurtainMesh) laserCurtainMesh.material.opacity = 0;
+
+    timeLeft = maxTime;
+    wallProgress = 0;
+    gameState = 'playing';
+    rebuildPlacedMeshes();
+    updateGhostPreview();
+    updateWallPosition();
+    playSound('rotate');
+    showStatusBanner('🔄', '推進牆已退回起點！繼續完成立體拼圖！');
+}
+
+function resumeWallAfterCrash() {
+    disposeHierarchy(flyingBlocksGroup);
+    if (laserCurtainMesh) laserCurtainMesh.material.opacity = 0;
+    gameState = 'playing';
+    wallProgress = Math.max(0, Math.min(1, 1 - (timeLeft / maxTime)));
+    rebuildPlacedMeshes();
+    updateGhostPreview();
+    updateWallPosition();
+    playSound('rotate');
+    showStatusBanner('⚡', `推進牆已退回（剩餘 ${timeLeft.toFixed(1)} 秒），快修正積木！`);
+}
+
+// ============================================================================
+// POINTER, TOUCH & KEYBOARD CONTROLS
+// ============================================================================
+function setupPointerAndKeyboardControls() {
+    const dom = renderer.domElement;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    let isDraggingOrbit = false;
+    let pointerDownPos = { x: 0, y: 0 };
+    let prevPointerPos = { x: 0, y: 0 };
+
+    function updateRaycasterFromEvent(e) {
+        const rect = dom.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+    }
+
+    dom.addEventListener('pointerdown', (e) => {
+        if (isModalVisible()) return;
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+        prevPointerPos = { x: e.clientX, y: e.clientY };
+        isDraggingOrbit = true;
+    });
+
+    dom.addEventListener('pointermove', (e) => {
+        if (isModalVisible()) return;
+
+        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (isDraggingOrbit && moveDist > 6) {
+            const dx = e.clientX - prevPointerPos.x;
+            const dy = e.clientY - prevPointerPos.y;
+            targetCamTheta -= dx * 0.0075;
+            targetCamPhi -= dy * 0.0065;
+            prevPointerPos = { x: e.clientX, y: e.clientY };
+            return;
+        }
+
+        // Base tile hover detection
+        if (gameState === 'playing') {
+            updateRaycasterFromEvent(e);
+            const hits = raycaster.intersectObjects(gridHitTiles, false);
+            if (hits.length > 0) {
+                const { gx, gz } = hits[0].object.userData;
+                if (cursorGrid.x !== gx || cursorGrid.z !== gz) {
+                    cursorGrid.x = gx;
+                    cursorGrid.z = gz;
+                    updateGhostPreview();
+                }
+            }
+        }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+        if (!isDraggingOrbit) return;
+        isDraggingOrbit = false;
+        if (isModalVisible() || e.target !== dom) return;
+
+        const clickDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (clickDist > 8) return;
+
+        updateRaycasterFromEvent(e);
+
+        // 1. Check physical 3D Machine Buttons
+        const machineTargets = [orangeLeverMesh, blueButtonMesh].filter(Boolean);
+        const machineHits = raycaster.intersectObjects(machineTargets, false);
+        if (machineHits.length > 0) {
+            const hitObj = machineHits[0].object;
+            if (hitObj.userData.isOrangeLever) {
+                triggerWallRush();
+                return;
+            }
+            if (hitObj.userData.isBlueResetButton) {
+                resetWallAndTimer();
+                return;
+            }
+        }
+
+        if (gameState !== 'playing') return;
+
+        // 2. Right-click: pickup placed piece
+        const hasActiveUnplaced = levelPieces.some(p => p.id === selectedPieceId && !p.placed);
+        const placedHits = raycaster.intersectObjects(placedInteractiveMeshes, false);
+
+        if (e.button === 2 && placedHits.length > 0) {
+            pickupPlacedPiece(placedHits[0].object.userData.pieceId);
+            return;
+        }
+
+        // 3. Left-click on 3x3 Grid Tile
+        const tileHits = raycaster.intersectObjects(gridHitTiles, false);
+        if (tileHits.length > 0 && hasActiveUnplaced) {
+            const { gx, gz } = tileHits[0].object.userData;
+            cursorGrid.x = gx;
+            cursorGrid.z = gz;
+            placeSelectedPieceAtCursor();
+            return;
+        }
+
+        // 4. Click placed piece
+        if (placedHits.length > 0) {
+            if (!hasActiveUnplaced) {
+                pickupPlacedPiece(placedHits[0].object.userData.pieceId);
+            } else {
+                const piece = levelPieces.find(p => p.id === selectedPieceId && !p.placed);
+                const candidate = computeCandidatePlacement(piece, cursorGrid.x, cursorGrid.z);
+                if (candidate.valid) {
+                    placeSelectedPieceAtCursor();
+                } else {
+                    pickupPlacedPiece(placedHits[0].object.userData.pieceId);
+                }
+            }
+        }
+    });
+
+    dom.addEventListener('contextmenu', e => e.preventDefault());
+
+    dom.addEventListener('wheel', (e) => {
+        targetCamRadius += e.deltaY * 0.005;
+        targetCamRadius = Math.max(6.5, Math.min(18.0, targetCamRadius));
+    }, { passive: true });
+
+    // Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+        if (isModalVisible()) {
+            if (e.key === 'Escape') closeModal();
+            return;
+        }
+
+        // Undo (Ctrl+Z)
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            undoLastPlacement();
+            return;
+        }
+
+        const key = e.key.toLowerCase();
+        if (key === 'r') rotateSelectedPiece('y');
+        else if (key === 'q') rotateSelectedPiece('x');
+        else if (key === 'e') rotateSelectedPiece('z');
+        else if (key === 'a') snapPieceOrientation();
+        else if (key === 'z') undoLastPlacement();
+        else if (key === ' ') {
+            e.preventDefault();
+            placeSelectedPieceAtCursor();
+        } else if (key === 'enter') {
+            e.preventDefault();
+            triggerWallRush();
+        } else if (['1', '2', '3', '4', '5'].includes(key)) {
+            const idx = parseInt(key, 10) - 1;
+            if (levelPieces[idx]) {
+                if (levelPieces[idx].placed) {
+                    pickupPlacedPiece(levelPieces[idx].id);
+                } else {
+                    selectedPieceId = levelPieces[idx].id;
+                    renderPieceDock();
+                    updateGhostPreview();
+                }
+            }
+        }
+    });
+}
+
+// ============================================================================
+// UI INITIALIZATION & LEVEL SELECTOR
+// ============================================================================
+function updateLevelSelectOptions() {
+    const selectEl = document.getElementById('level-select');
+    if (!selectEl) return;
+    const currentVal = selectEl.value;
+    selectEl.innerHTML = '';
+
+    LEVELS.forEach((lvl, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        const bestTime = localStorage.getItem(`shape3d_lvl_${idx}`);
+        const check = bestTime ? ` ★ (${bestTime}s)` : '';
+        opt.textContent = `${lvl.title} — ${lvl.difficulty}${check}`;
+        selectEl.appendChild(opt);
+    });
+
+    if (currentVal !== '') {
+        selectEl.value = currentVal;
+    }
+}
+
+function initUIEvents() {
+    updateLevelSelectOptions();
+
+    const selectEl = document.getElementById('level-select');
+    selectEl.onchange = (e) => {
+        if (versusState.active) {
+            showStatusBanner('⚔️', '雙人對戰進行中，請先完成或點擊退出雙人PK！');
+            selectEl.value = String(currentLevelIdx);
+            return;
+        }
+        loadLevel(parseInt(e.target.value, 10));
+    };
+
+    document.getElementById('btn-help').onclick = () => showHelpModal();
+    document.getElementById('btn-reset-wall').onclick = () => resetWallAndTimer();
+    document.getElementById('btn-rush-wall').onclick = () => triggerWallRush();
+    document.getElementById('btn-hint').onclick = () => useHintStep();
+
+    // Sound Toggle
+    const soundToggleBtn = document.getElementById('btn-sound-toggle');
+    const soundIcon = document.getElementById('sound-icon');
+    if (soundIcon) soundIcon.textContent = isMuted ? '🔇' : '🔊';
+
+    soundToggleBtn.onclick = () => {
+        isMuted = !isMuted;
+        localStorage.setItem('shape3d_muted', isMuted);
+        if (soundIcon) soundIcon.textContent = isMuted ? '🔇' : '🔊';
+        if (!isMuted) playSound('rotate');
+        showStatusBanner(isMuted ? '🔇' : '🔊', isMuted ? '音效已靜音' : '音效已開啟');
+    };
+
+    document.getElementById('btn-versus-toggle').onclick = () => {
+        if (versusState.active) {
+            exitVersusMode();
+        } else {
+            openVersusSetupModal();
+        }
+    };
+
+    document.getElementById('btn-mode-toggle').onclick = (e) => {
+        if (versusState.active) {
+            showStatusBanner('⚔️', '雙人對戰模式下固定採用 60 秒限時推進規則！');
+            return;
+        }
+        if (gameMode === 'timed') {
+            gameMode = 'practice';
+            e.currentTarget.innerHTML = '<span>🧘 自由練習模式</span>';
+            e.currentTarget.className = 'px-2.5 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/40 text-sky-300 text-xs font-bold transition flex items-center gap-1';
+            wallProgress = 0;
+            updateWallPosition();
+            showStatusBanner('🧘', '已切換為「自由練習模式」，推進牆不會自動前進！');
+        } else {
+            gameMode = 'timed';
+            e.currentTarget.innerHTML = '<span>⏱ 60秒推進模式</span>';
+            e.currentTarget.className = 'px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition flex items-center gap-1';
+            resetWallAndTimer();
+        }
+    };
+}
+
+// ============================================================================
+// MAIN ANIMATION LOOP
+// ============================================================================
+let lastFrameTime = performance.now();
+
+function animateLoop(now) {
+    requestAnimationFrame(animateLoop);
+    const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+
+    // Smooth camera lerp
+    camTheta += (targetCamTheta - camTheta) * Math.min(1, dt * 8);
+    camPhi += (targetCamPhi - camPhi) * Math.min(1, dt * 8);
+    camRadius += (targetCamRadius - camRadius) * Math.min(1, dt * 8);
+
+    if (cameraShakeTime > 0) {
+        cameraShakeTime -= dt;
+    }
+
+    updateCameraTransform();
+
+    const modalPaused = isModalVisible();
+
+    if (gameState === 'playing' && !modalPaused) {
+        if (gameMode === 'timed' || versusState.active) {
+            timeLeft -= dt;
+            wallProgress = Math.max(0, Math.min(1, 1 - (timeLeft / maxTime)));
+            updateWallPosition();
+
+            if (timeLeft <= 0) {
+                timeLeft = 0;
+                wallProgress = 1;
+                updateWallPosition();
+                evaluateEscapeOutcome();
+            }
+        }
+    } else if (gameState === 'rushing') {
+        wallProgress += dt * 2.1;
+        if (wallProgress >= 1.0) {
+            wallProgress = 1.0;
+            updateWallPosition();
+            evaluateEscapeOutcome();
+        } else {
+            updateWallPosition();
+        }
+    } else if (gameState === 'crashed') {
+        flyingBlocksGroup.children.forEach(cube => {
+            if (cube.userData.velocity) {
+                cube.position.addScaledVector(cube.userData.velocity, dt);
+                cube.userData.velocity.y -= 13.5 * dt; // Gravity
+                cube.rotation.x += cube.userData.rotSpeed.x * dt;
+                cube.rotation.y += cube.userData.rotSpeed.y * dt;
+                cube.rotation.z += cube.userData.rotSpeed.z * dt;
+            }
+        });
+    }
+
+    // Animate Confetti ribbons
+    if (confettiGroup.children.length > 0) {
+        confettiGroup.children.forEach(p => {
+            p.position.addScaledVector(p.userData.vel, dt);
+            p.userData.vel.y -= 4.2 * dt; // Slow gravity
+            p.userData.vel.x *= 0.985;
+            p.userData.vel.z *= 0.985;
+            p.rotation.x += p.userData.rotSpeed.x * dt;
+            p.rotation.y += p.userData.rotSpeed.y * dt;
+            p.rotation.z += p.userData.rotSpeed.z * dt;
+        });
+    }
+
+    // Animate Ripple Rings
+    for (let i = rippleRingsGroup.children.length - 1; i >= 0; i--) {
+        const ring = rippleRingsGroup.children[i];
+        ring.userData.time += dt;
+        const progress = ring.userData.time / ring.userData.maxLife;
+        if (progress >= 1.0) {
+            rippleRingsGroup.remove(ring);
+            ring.geometry.dispose();
+            ring.material.dispose();
+        } else {
+            const scale = 1.0 + progress * 2.8;
+            ring.scale.set(scale, scale, 1);
+            ring.material.opacity = (1 - progress) * 0.85;
+        }
+    }
+
+    // Subtle drift for ambient dust motes
+    if (particlesDustGroup.children.length > 0) {
+        particlesDustGroup.children[0].rotation.y += dt * 0.02;
+    }
+
+    renderer.render(scene, camera);
+}
+
+window.onload = function () {
+    initThreeScene();
+    initUIEvents();
+    loadLevel(0);
+    lastFrameTime = performance.now();
+    requestAnimationFrame(animateLoop);
+};
+</script>
+</body>
+</html>
