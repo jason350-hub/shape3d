@@ -127,6 +127,27 @@
             border-style: dashed;
         }
 
+        @media (max-width: 767px) {
+            #mode-actions > button {
+                padding-inline: 0.4rem;
+                font-size: 11px;
+                white-space: nowrap;
+            }
+            #game-tools button {
+                padding-inline: 0.35rem;
+                font-size: 11px;
+                white-space: nowrap;
+            }
+            #piece-dock .piece-card {
+                min-height: 3.5rem;
+                padding: 0.2rem;
+            }
+            #piece-dock .piece-card svg {
+                width: 2rem;
+                height: 1.5rem;
+            }
+        }
+
         /* Pulse animations for urgent timer & alerts */
         @keyframes urgent-pulse {
             0%, 100% {
@@ -176,10 +197,10 @@
     <!-- ======================================================================
          TOP HUD BAR: BRAND, LEVEL SELECTOR, VERSUS HUD, TIMER & ACTIONS
          ====================================================================== -->
-    <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-wrap items-start justify-between gap-2.5 pointer-events-none">
+    <header id="top-hud" class="fixed top-0 left-0 right-0 z-20 flex flex-wrap items-start justify-between gap-1.5 p-1.5 pointer-events-none md:gap-2.5 md:p-4">
         
         <!-- Left: shape3D Brand, Level Switcher & Mode Chips -->
-        <div class="glass-panel rounded-2xl p-3 pointer-events-auto flex flex-col gap-2.5 max-w-full sm:max-w-md shadow-2xl">
+        <div class="glass-panel flex w-full flex-col gap-1.5 rounded-2xl p-2 pointer-events-auto shadow-2xl md:w-auto md:max-w-md md:gap-2.5 md:p-3">
             <!-- Brand Line -->
             <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5">
@@ -192,11 +213,11 @@
                             <h1 class="text-base sm:text-lg font-black tracking-tight text-white font-brand">
                                 shape<span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-300 to-sky-400">3D</span>
                             </h1>
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30 tracking-wider">
+                            <span class="hidden px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-400/30 tracking-wider md:inline">
                                 ESCAPE LAB
                             </span>
                         </div>
-                        <div class="text-[10px] text-slate-400 font-medium tracking-wide">立體穿牆空間拼圖 · 3D Spatial Logic</div>
+                        <div class="hidden text-[10px] text-slate-400 font-medium tracking-wide md:block">立體穿牆空間拼圖 · 3D Spatial Logic</div>
                     </div>
                 </div>
 
@@ -215,11 +236,11 @@
             <div class="flex flex-col gap-2">
                 <div class="flex items-center gap-2">
                     <label for="level-select" class="text-xs font-bold text-slate-400 shrink-0">題目卡：</label>
-                    <select id="level-select" class="flex-1 bg-slate-900/90 text-white text-xs font-bold rounded-xl px-3 py-1.5 border border-slate-700 focus:outline-none focus:border-sky-400 cursor-pointer shadow-inner"></select>
+                    <select id="level-select" class="min-w-0 flex-1 bg-slate-900/90 text-white text-xs font-bold rounded-xl px-3 py-1.5 border border-slate-700 focus:outline-none focus:border-sky-400 cursor-pointer shadow-inner"></select>
                 </div>
 
                 <!-- Mode & Helper Chips -->
-                <div class="flex flex-wrap items-center gap-1.5">
+                <div id="mode-actions" class="flex flex-wrap items-center gap-1.5">
                     <button id="btn-mode-toggle" class="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition flex items-center gap-1">
                         <span>⏱ 60秒推進模式</span>
                     </button>
@@ -268,21 +289,21 @@
         </div>
 
         <!-- Right: 2D Card Reference, Timer Ring & Machine Physical Triggers -->
-        <div class="flex items-center gap-2.5 pointer-events-auto">
+        <div class="flex w-full items-start justify-between gap-1.5 pointer-events-auto md:w-auto md:items-center md:gap-2.5">
             <!-- 2D Front Grid Color Reference Mini Card -->
-            <div class="glass-panel rounded-2xl p-2.5 hidden md:flex items-center gap-3" title="題目卡正面 3×3 顏色對照">
+            <div class="glass-panel rounded-2xl p-2.5 hidden md:flex items-center gap-3">
                 <div class="text-[11px] font-bold text-slate-300 leading-tight">
-                    <div id="hud-card-num" class="text-amber-400 font-black font-brand">CARD #67</div>
-                    <div class="text-[10px] text-slate-400">門框正視圖</div>
+                    <div data-card-number class="text-amber-400 font-black font-brand"></div>
+                    <div class="text-[10px] text-slate-400">正視圖・解題參考</div>
                 </div>
-                <div id="hud-target-grid" class="grid grid-cols-3 gap-1 p-1 bg-slate-950 rounded-lg border border-slate-700/80"></div>
+                <div data-card-grid role="img" aria-label="3×3 彩色正視圖" class="grid grid-cols-3 gap-1 p-1 bg-slate-950 rounded-lg border border-slate-700/80"></div>
             </div>
 
             <!-- Timer & Machine Hydraulic Rush / Reset -->
-            <div id="timer-panel" class="glass-panel rounded-2xl p-2.5 sm:p-3 flex items-center gap-3 border border-slate-700/80 shadow-2xl">
+            <div id="timer-panel" class="glass-panel flex items-center gap-2 rounded-2xl border border-slate-700/80 p-1.5 shadow-2xl md:gap-3 md:p-3">
                 <!-- Circular Time Clock & Value -->
                 <div class="text-center min-w-[70px]">
-                    <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">推進倒數</div>
+                    <div id="timer-label" class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">推進倒數</div>
                     <div id="timer-display" class="text-xl sm:text-2xl font-black font-mono-num text-emerald-400 leading-none mt-1">60.0s</div>
                 </div>
 
@@ -296,24 +317,34 @@
                     </button>
                 </div>
             </div>
+            <details class="relative md:hidden">
+                <summary class="glass-panel flex min-h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl px-2 text-xs font-bold text-sky-200">
+                    題目圖 <span aria-hidden="true">▾</span>
+                </summary>
+                <div class="glass-panel absolute right-0 top-full z-10 mt-1 flex w-max flex-col items-center gap-1 rounded-xl bg-slate-900 p-2 text-[10px] font-bold leading-tight text-slate-300">
+                    <div data-card-number class="font-brand text-amber-400"></div>
+                    <div data-card-grid role="img" aria-label="3×3 彩色正視圖" class="grid grid-cols-3 gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1"></div>
+                    <div>解題參考</div>
+                </div>
+            </details>
         </div>
     </header>
 
     <!-- Floating Status Alert Banner -->
-    <div id="status-banner" class="fixed top-24 sm:top-28 left-1/2 -translate-x-1/2 z-20 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+    <div id="status-banner" class="fixed bottom-[var(--game-footer-height,12rem)] left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 -translate-y-2 pointer-events-none opacity-0 transition-all duration-300 md:bottom-auto md:top-28">
         <div class="glass-panel px-4 py-2 rounded-full border border-sky-400/40 flex items-center gap-2.5 shadow-2xl">
             <span id="status-icon" class="text-base">✨</span>
-            <span id="status-text" class="text-xs sm:text-sm font-bold text-white whitespace-nowrap">準備開始！</span>
+            <span id="status-text" class="text-xs sm:text-sm font-bold text-white">準備開始！</span>
         </div>
     </div>
 
     <!-- ======================================================================
          BOTTOM HUD: CAMERA PRESETS, 3D ROTATION TOOLBAR & PIECE SELECTION DOCK
          ====================================================================== -->
-    <footer class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 flex flex-col items-center gap-2 pointer-events-none">
+    <footer id="bottom-hud" class="fixed bottom-0 left-0 right-0 z-20 flex flex-col items-center gap-1.5 p-1.5 pointer-events-none md:gap-2 md:p-4">
         
         <!-- Controls Row: Camera Angles Presets + 3D Rotation Controls -->
-        <div class="flex flex-wrap items-center justify-center gap-2 max-w-full">
+        <div id="game-tools" class="flex max-w-full flex-wrap items-center justify-center gap-1.5 md:gap-2">
             <!-- Camera View Presets -->
             <div class="glass-panel rounded-2xl px-2.5 py-1.5 pointer-events-auto flex items-center gap-1 border border-slate-700/80 shadow-lg">
                 <span class="text-[10px] font-bold text-slate-400 px-1 hidden md:inline">視角：</span>
@@ -363,7 +394,7 @@
             <div class="flex items-center justify-between mb-1.5 px-1">
                 <span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                     <span>📦 本關指定積木</span>
-                    <span class="text-[11px] text-slate-400 font-normal">（點選積木，點擊中央 3×3 底座擺放；點擊已放積木可取回）</span>
+                    <span class="hidden text-[11px] text-slate-400 font-normal md:inline">（點選積木，點擊中央 3×3 底座擺放；點擊已放積木可取回）</span>
                 </span>
                 <span id="placed-counter" class="text-xs font-black text-sky-400 font-mono-num">已放 0 / 5</span>
             </div>
@@ -374,14 +405,14 @@
     <!-- ======================================================================
          MODAL OVERLAY (Rules / Results / Versus Summary / Setup)
          ====================================================================== -->
-    <div id="modal-overlay" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
-        <div class="glass-panel rounded-3xl max-w-lg w-full p-6 border border-slate-600/80 shadow-2xl space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+    <div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 hidden">
+        <div class="glass-panel flex max-h-full w-full max-w-lg flex-col gap-4 rounded-3xl border border-slate-600/80 p-4 shadow-2xl sm:p-6">
+            <div class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 pb-3">
                 <h2 id="modal-title" class="text-xl font-black text-white font-brand">遊戲提示</h2>
-                <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white font-bold flex items-center justify-center transition">✕</button>
+                <button onclick="closeModal()" aria-label="關閉" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 font-bold text-slate-400 transition hover:bg-slate-700 hover:text-white">✕</button>
             </div>
-            <div id="modal-body" class="text-sm text-slate-200 leading-relaxed max-h-[70vh] overflow-y-auto pr-1"></div>
-            <div id="modal-actions" class="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-800"></div>
+            <div id="modal-body" class="min-h-0 max-h-[70vh] overflow-y-auto pr-1 text-sm leading-relaxed text-slate-200"></div>
+            <div id="modal-actions" class="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-slate-800 pt-2"></div>
         </div>
     </div>
 
@@ -392,8 +423,24 @@
  * ============================================================================
  */
 
-// Sound state & local storage preferences
-let isMuted = localStorage.getItem('shape3d_muted') === 'true';
+function readGameSetting(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeGameSetting(key, value) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // Play remains available when browser storage is blocked.
+    }
+}
+
+const welcomeKey = 'shape3d_welcome_seen';
+let isMuted = readGameSetting('shape3d_muted') === 'true';
 
 // 7 Verified, 100% Solvable 3D Levels
 const LEVELS = [
@@ -955,6 +1002,10 @@ function initThreeScene() {
     setupPointerAndKeyboardControls();
 
     window.addEventListener('resize', onWindowResize);
+    const hudObserver = new ResizeObserver(updateCameraFraming);
+    hudObserver.observe(document.getElementById('top-hud'));
+    hudObserver.observe(document.getElementById('bottom-hud'));
+    updateCameraFraming();
 }
 
 function updateCameraTransform() {
@@ -1003,9 +1054,30 @@ function resetCameraView() {
 
 function onWindowResize() {
     if (!camera || !renderer) return;
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    updateCameraFraming();
+}
+
+function updateCameraFraming() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    camera.aspect = width / height;
+
+    if (width >= 768) {
+        camera.zoom = 1;
+        camTarget.set(0, 1.15, 0.2);
+        camera.clearViewOffset();
+        return;
+    }
+
+    // Keep the playfield centered in the space between the mobile controls.
+    const top = document.getElementById('top-hud').getBoundingClientRect().bottom;
+    const footer = document.getElementById('bottom-hud').getBoundingClientRect();
+    const boardCenter = (top + footer.top) / 2;
+    camera.zoom = Math.max(0.45, Math.min(0.85, (footer.top - top) / 280));
+    camTarget.set(0, 0.65, 0.6);
+    camera.setViewOffset(width, height, 0, height / 2 - boardCenter, width, height);
+    document.body.style.setProperty('--game-footer-height', `${footer.height}px`);
 }
 
 /**
@@ -1352,21 +1424,18 @@ function updatePuzzleCardVisuals(level) {
     const cardMesh = new THREE.Mesh(cardGeo, [sideMat, sideMat, sideMat, sideMat, cardMat, cardMat]);
     cardMeshGroup.add(cardMesh);
 
-    // Update Top-Right HUD Mini Card
-    const hudCardNum = document.getElementById('hud-card-num');
-    const hudGrid = document.getElementById('hud-target-grid');
-    if (hudCardNum) hudCardNum.textContent = `CARD #${level.cardNumber}`;
-    if (hudGrid) {
-        hudGrid.innerHTML = '';
-        for (let r = 0; r < 3; r++) {
-            for (let c = 0; c < 3; c++) {
-                const cell = document.createElement('div');
-                cell.className = 'w-3.5 h-3.5 rounded-[4px] shadow-sm';
-                cell.style.backgroundColor = level.frontGridColors[r][c];
-                hudGrid.appendChild(cell);
-            }
-        }
-    }
+    document.querySelectorAll('[data-card-number]').forEach(label => {
+        label.textContent = `CARD #${String(level.cardNumber).padStart(2, '0')}`;
+    });
+    document.querySelectorAll('[data-card-grid]').forEach(grid => {
+        const cells = level.frontGridColors.flat().map(color => {
+            const cell = document.createElement('div');
+            cell.className = 'w-3.5 h-3.5 rounded-[4px] shadow-sm';
+            cell.style.backgroundColor = color;
+            return cell;
+        });
+        grid.replaceChildren(...cells);
+    });
 }
 
 // ============================================================================
@@ -1939,7 +2008,7 @@ function evaluateEscapeOutcome() {
     triggerConfettiBurst();
 
     // Mark level as completed in localStorage
-    saveLevelCompleted(currentLevelIdx, (maxTime - timeLeft).toFixed(1));
+    saveLevelCompleted(currentLevelIdx, gameMode === 'practice' ? null : (maxTime - timeLeft).toFixed(1));
 
     showResultModal(true, '太震撼了！所有積木完美組合為 3×3×3 立體結構並俐落穿過門框！');
 }
@@ -1986,14 +2055,16 @@ function triggerCrashPhysics(reason) {
 // LEVEL COMPLETION STORAGE & MODALS
 // ============================================================================
 function saveLevelCompleted(lvlIdx, timeSpent) {
-    try {
+    if (timeSpent === null) {
+        writeGameSetting(`shape3d_practice_${lvlIdx}`, 'true');
+    } else {
         const key = `shape3d_lvl_${lvlIdx}`;
-        const prevBest = localStorage.getItem(key);
+        const prevBest = readGameSetting(key);
         if (!prevBest || parseFloat(timeSpent) < parseFloat(prevBest)) {
-            localStorage.setItem(key, timeSpent);
+            writeGameSetting(key, timeSpent);
         }
-        updateLevelSelectOptions();
-    } catch (e) {}
+    }
+    updateLevelSelectOptions();
 }
 
 function isModalVisible() {
@@ -2145,12 +2216,7 @@ function startVersusMatch() {
         roundLevels = [0, 5, 6];
     }
 
-    gameMode = 'timed';
-    const modeBtn = document.getElementById('btn-mode-toggle');
-    if (modeBtn) {
-        modeBtn.textContent = '⏱ 60秒推進模式';
-        modeBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition flex items-center gap-1';
-    }
+    setGameMode('timed');
 
     versusState = {
         active: true,
@@ -2420,38 +2486,28 @@ function showResultModal(passed, reason) {
     modal.classList.remove('hidden');
 }
 
-function showHelpModal() {
+function showHelpModal(welcome = false) {
     const modal = document.getElementById('modal-overlay');
     const title = document.getElementById('modal-title');
     const body = document.getElementById('modal-body');
     const actions = document.getElementById('modal-actions');
 
-    title.innerHTML = `<span class="text-sky-400 font-brand">📘 shape3D 空間拼圖玩法秘笈</span>`;
+    title.textContent = welcome ? 'Card #08 新手暖身' : 'shape3D 玩法';
     body.innerHTML = `
-        <div class="space-y-3.5 text-xs sm:text-sm text-slate-200">
-            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5 space-y-1.5">
-                <div class="font-extrabold text-amber-400 text-sm">1. 觀察題目卡正面 3×3 正視圖</div>
-                <p class="text-slate-300">推進牆上方插著本關卡片：卡片右側顯示<strong>必須使用的積木形狀</strong>；左側為<strong>從正前方望向門框時看到的 3×3 顏色遮擋圖</strong>。</p>
-            </div>
-            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5 space-y-2">
-                <div class="font-extrabold text-sky-400 text-sm">2. 靈活三維翻轉與擺放</div>
-                <ul class="list-disc list-inside space-y-1 text-slate-300">
-                    <li>點選下方積木卡片，使用 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">R</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">Q</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">E</kbd> 進行三軸 90° 旋轉。</li>
-                    <li>卡關時可使用 <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 font-mono-num">A</kbd> 自動對齊至正確角度。</li>
-                    <li>滑鼠游標移至中央 3×3 底座可見半透明落點導引，<strong>點擊格子即可放置</strong>；<strong>點擊底座上積木即可取回</strong>。</li>
-                    <li>按住滑鼠左鍵拖曳可 <strong>360° 自由旋轉視角</strong>，亦可點擊下方「👁️ 正視門框」一鍵比對！</li>
-                </ul>
-            </div>
-            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3.5 space-y-1.5">
-                <div class="font-extrabold text-orange-400 text-sm">3. 壓下液壓拉桿穿牆過關！</div>
-                <p class="text-slate-300">當積木全部整齊擺入 3×3×3 空間後，點擊「⏩ 壓下拉桿穿牆」或底座前方橘色拉桿，讓牆面高速穿過積木即宣告勝利！</p>
-            </div>
-        </div>
+        ${welcome ? '<p class="mb-3 text-sky-300">你正在自由練習，牆面不會自動前進。</p>' : ''}
+        <ol class="list-decimal space-y-2 pl-5">
+            <li><strong>選積木。</strong> 從畫面下方點選本關指定的積木。</li>
+            <li><strong>旋轉。</strong> 使用旋轉按鈕，或按 <kbd>R</kbd>、<kbd>Q</kbd>、<kbd>E</kbd> 調整方向。</li>
+            <li><strong>擺放。</strong> 點中央 3×3 底座的格子放下積木。要取回時，可以再點下方同一張積木卡。</li>
+            <li><strong>拉桿驗證。</strong> 把所有指定積木完整放進 3×3×3 範圍後，按「壓下拉桿穿牆」。</li>
+        </ol>
+        <p class="mt-3 text-slate-300">彩色正視圖是解題參考。可拖曳場景轉動視角，或在窄螢幕打開「題目圖」。卡關時可用「自動對齊」調整方向，或按「提示一步」擺放一塊積木。</p>
     `;
     actions.innerHTML = `
-        <button onclick="closeModal();" class="btn-rush px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">了解，開始挑戰！</button>
+        <button onclick="closeModal();" class="btn-rush px-6 py-2.5 rounded-xl font-black text-white text-sm cursor-pointer">${welcome ? '開始練習' : '返回遊戲'}</button>
     `;
     modal.classList.remove('hidden');
+    actions.querySelector('button').focus();
 }
 
 function resetWallAndTimer() {
@@ -2625,6 +2681,8 @@ function setupPointerAndKeyboardControls() {
             return;
         }
 
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button, select, summary')) return;
+
         // Undo (Ctrl+Z)
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
             e.preventDefault();
@@ -2671,8 +2729,9 @@ function updateLevelSelectOptions() {
     LEVELS.forEach((lvl, idx) => {
         const opt = document.createElement('option');
         opt.value = String(idx);
-        const bestTime = localStorage.getItem(`shape3d_lvl_${idx}`);
-        const check = bestTime ? ` ★ (${bestTime}s)` : '';
+        const bestTime = readGameSetting(`shape3d_lvl_${idx}`);
+        const practiced = readGameSetting(`shape3d_practice_${idx}`);
+        const check = bestTime ? ` ★ (${bestTime}s)` : practiced ? ' ★' : '';
         opt.textContent = `${lvl.title} — ${lvl.difficulty}${check}`;
         selectEl.appendChild(opt);
     });
@@ -2680,6 +2739,18 @@ function updateLevelSelectOptions() {
     if (currentVal !== '') {
         selectEl.value = currentVal;
     }
+}
+
+function setGameMode(mode) {
+    gameMode = mode;
+    const practice = mode === 'practice';
+    const button = document.getElementById('btn-mode-toggle');
+    button.textContent = practice ? '🧘 自由練習模式' : '⏱ 60秒推進模式';
+    const colors = practice
+        ? 'bg-sky-600/30 hover:bg-sky-600/50 border-sky-500/40 text-sky-300'
+        : 'bg-emerald-600/25 hover:bg-emerald-600/40 border-emerald-500/40 text-emerald-300';
+    button.className = `px-2.5 py-1 rounded-lg border text-xs font-bold transition flex items-center gap-1 ${colors}`;
+    document.getElementById('timer-label').textContent = practice ? '無倒數' : '推進倒數';
 }
 
 function initUIEvents() {
@@ -2707,7 +2778,7 @@ function initUIEvents() {
 
     soundToggleBtn.onclick = () => {
         isMuted = !isMuted;
-        localStorage.setItem('shape3d_muted', isMuted);
+        writeGameSetting('shape3d_muted', isMuted);
         if (soundIcon) soundIcon.textContent = isMuted ? '🔇' : '🔊';
         if (!isMuted) playSound('rotate');
         showStatusBanner(isMuted ? '🔇' : '🔊', isMuted ? '音效已靜音' : '音效已開啟');
@@ -2721,22 +2792,18 @@ function initUIEvents() {
         }
     };
 
-    document.getElementById('btn-mode-toggle').onclick = (e) => {
+    document.getElementById('btn-mode-toggle').onclick = () => {
         if (versusState.active) {
             showStatusBanner('⚔️', '雙人對戰模式下固定採用 60 秒限時推進規則！');
             return;
         }
         if (gameMode === 'timed') {
-            gameMode = 'practice';
-            e.currentTarget.innerHTML = '<span>🧘 自由練習模式</span>';
-            e.currentTarget.className = 'px-2.5 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/40 text-sky-300 text-xs font-bold transition flex items-center gap-1';
+            setGameMode('practice');
             wallProgress = 0;
             updateWallPosition();
             showStatusBanner('🧘', '已切換為「自由練習模式」，推進牆不會自動前進！');
         } else {
-            gameMode = 'timed';
-            e.currentTarget.innerHTML = '<span>⏱ 60秒推進模式</span>';
-            e.currentTarget.className = 'px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition flex items-center gap-1';
+            setGameMode('timed');
             resetWallAndTimer();
         }
     };
@@ -2839,7 +2906,17 @@ function animateLoop(now) {
 window.onload = function () {
     initThreeScene();
     initUIEvents();
-    loadLevel(0);
+    const warmupLevel = LEVELS.findIndex(level => level.cardNumber === 8);
+    const returningPlayer = readGameSetting(welcomeKey) || readGameSetting('shape3d_muted') !== null
+        || LEVELS.some((_, idx) => readGameSetting(`shape3d_lvl_${idx}`));
+    if (returningPlayer) {
+        loadLevel(0);
+    } else {
+        setGameMode('practice');
+        loadLevel(warmupLevel);
+        showHelpModal(true);
+        writeGameSetting(welcomeKey, 'true');
+    }
     lastFrameTime = performance.now();
     requestAnimationFrame(animateLoop);
 };
